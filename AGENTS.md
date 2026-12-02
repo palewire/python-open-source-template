@@ -85,12 +85,53 @@ make test-parallel  # Use for a large, independent test suite
 Use `make fix` or `make format` only when changes to source files are
 intended. `make hooks` may also modify files.
 
+## Generated files
+
+This template has no command-line tool yet, so it has no generated file of this
+kind. Once a project adds one, a generated file that lists every command and
+its help text is very useful to agents. Name the make target that regenerates
+it, never edit it by hand, and add a test that regenerates the file and fails
+when the result differs, so it stays fresh. Add a worked example in `docs/` the
+first time the template gains a command-line tool.
+
 ## Worktrees and Parallel Agents
+
+Start new work from the remote copy of `main`. Fetch first, then branch from
+`origin/main`, then set up the new worktree:
+
+```sh
+git fetch origin main
+git worktree add -b my-branch ../my-repo-my-branch origin/main
+cd ../my-repo-my-branch
+make bootstrap
+```
+
+Never branch from local `main`. It goes stale quickly in any repository where
+bots or several people merge all day, and a branch cut from it carries old code.
 
 - Edit only the current checkout. Never modify the primary checkout or sibling
   worktrees.
 - Avoid broad clean, reset, or delete operations. Do not stop services that may
   be shared with another checkout or agent.
+- Do not run `git stash`, `git reset`, `git clean`, or `git checkout -- .` in a
+  checkout that another session may be using. The stash list is shared by every
+  worktree of a repository, so one agent stashing and popping can briefly
+  remove everyone else's uncommitted edits. To set work aside, make a temporary
+  WIP commit on your own branch.
+- Edit files with the editor tools, not `sed -i`. On macOS, `sed -i` leaves
+  backup files such as `file.py-E`. They show up as stray untracked files and
+  can break packaging tests. For find-and-replace in a shell, use a tool such
+  as `sd`, or a short Python script.
+- Give each agent its own worktree.
+- When you split work between agents, give each one a list of files it may
+  change. Tell it to leave everything else alone, and to stop and report, not
+  fix, anything outside its list.
+- Agents that share one checkout must not commit. The coordinating session
+  runs the checks and makes the commits. Agents that each have their own
+  worktree commit on their own branch but do not push. The coordinating session
+  brings the branches together (rebase them one on another, or cherry-pick),
+  runs `make check` and the full tests on the combined result, and only then
+  pushes.
 - Coordinate ownership of conflict-prone files such as lockfiles, schemas,
   migrations, snapshots, and generated artifacts.
 - Serialize or stack changes that update state which cannot be merged safely.
