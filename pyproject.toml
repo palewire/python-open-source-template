@@ -35,6 +35,7 @@ Issues = "https://github.com/your-org/your-package-name/issues"
 dev = [
     "check-manifest",
     "check-wheel-contents",
+    "click",
     "deptry",
     "pre-commit",
     "ruff",
@@ -221,3 +222,7 @@ no-matching-overload = "error"
 unsound-return = "error"
 possibly-unresolved-reference = "warn"
 unused-ignore-comment = "error"
+
+[tool.deptry.per_rule_ignores]
+# The scripts/ helpers run only in development, so a dev dependency is enough.
+DEP004 = ["click"]

@@ -4392,6 +4392,7 @@ source = { editable = "." }
 dev = [
     { name = "check-manifest" },
     { name = "check-wheel-contents" },
+    { name = "click" },
     { name = "deptry" },
     { name = "pre-commit" },
     { name = "ruff" },
@@ -4448,6 +4449,7 @@ test-extras = [
 dev = [
     { name = "check-manifest" },
     { name = "check-wheel-contents" },
+    { name = "click" },
     { name = "deptry" },
     { name = "pre-commit" },
     { name = "ruff" },

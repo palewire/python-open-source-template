@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "path": "scripts/worktree_bootstrap.py",
+      "tool": "ruff",
+      "rule": "S603",
+      "reason": "Commands are never shell strings.",
+      "count": 2
+    }
+  ]
+}
