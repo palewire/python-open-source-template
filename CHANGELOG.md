@@ -16,6 +16,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+## [2.4.0] - 2026-12-02
+
+### Added
+
+- Add `make prune-worktrees` and `scripts/worktree_prune.py`, which list the
+  worktrees that are safe to remove and remove them only after confirmation. The
+  tool never touches a worktree with uncommitted, untracked or unpushed work
+  ([#327]).
+- Add `make run ARGS="..."` for running one-off commands ([#327]).
+- Add a suppression ratchet. `scripts/check_suppression_inventory.py` records
+  every `# noqa` and `# ty: ignore` comment in a baseline file and fails when the
+  list grows, and `make suppression-check` runs it as part of `make check`.
+  Growth needs an explicit `--allow-growth` flag and a reviewer's agreement
+  ([#328]).
+- Add shared agent skills in `.github/skills/` with two example skills,
+  `code-review` and `work-safely`, a `make link-skills` target that
+  `make bootstrap` runs, a workflow that checks the skills and a test for their
+  layout ([#329]).
+- Add `.github/copilot-instructions.md` and path-specific test instructions
+  ([#329]).
+- List agent instructions, skills and the suppression baseline in the
+  `CODEOWNERS` example, and note in `TEMPLATE_SETUP.md` that code-owner review
+  must be switched on in GitHub settings to be required ([#329]).
+- Document in `AGENTS.md` how to start new worktrees from `origin/main`, the
+  rules for agents that share a checkout, how to finish and clean up worktrees,
+  that `make bootstrap` is safe to re-run, and how generated files stay fresh
+  ([#326], [#327]).
+- Add a "Type checking with ty" section to `CONTRIBUTING.md` ([#325]).
+
+### Changed
+
+- Upgrade ty from 0.0.104 to 1.0.0 ([#325]).
+- Run `uv` with `--no-env-file` in `make` targets only when the env file it
+  would read is missing, so a fresh worktree runs `make check` without extra
+  flags and a file chosen with `UV_ENV_FILE` is still used when it exists
+  ([#327]).
+- Declare `click` as a development dependency ([#328]).
+- Update the CodeQL, `setup-uv` and OpenSSF Scorecard actions ([#312]).
+- Update the `vl-convert-python` requirement to `>=1.9.0.post1` ([#313]).
+
 ## [2.3.0] - 2026-11-16
 
 ### Added
@@ -106,7 +146,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-[Unreleased]: https://github.com/palewire/python-open-source-template/compare/2.3.0...HEAD
+[Unreleased]: https://github.com/palewire/python-open-source-template/compare/2.4.0...HEAD
+[2.4.0]: https://github.com/palewire/python-open-source-template/compare/2.3.0...2.4.0
 [2.3.0]: https://github.com/palewire/python-open-source-template/compare/2.2.0...2.3.0
 [2.2.0]: https://github.com/palewire/python-open-source-template/compare/2.1.2...2.2.0
 [2.1.1]: https://github.com/palewire/python-open-source-template/compare/2.1.0...2.1.1
@@ -133,3 +174,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 [#306]: https://github.com/palewire/python-open-source-template/pull/306
 [#307]: https://github.com/palewire/python-open-source-template/pull/307
 [#310]: https://github.com/palewire/python-open-source-template/pull/310
+[#312]: https://github.com/palewire/python-open-source-template/pull/312
+[#313]: https://github.com/palewire/python-open-source-template/pull/313
+[#325]: https://github.com/palewire/python-open-source-template/pull/325
+[#326]: https://github.com/palewire/python-open-source-template/pull/326
+[#327]: https://github.com/palewire/python-open-source-template/pull/327
+[#328]: https://github.com/palewire/python-open-source-template/pull/328
+[#329]: https://github.com/palewire/python-open-source-template/pull/329
