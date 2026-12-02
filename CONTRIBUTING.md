@@ -32,6 +32,26 @@ make verify
 Before releasing, customize the package metadata in `pyproject.toml` and follow
 the [release checklist](RELEASING.md).
 
+## Type checking with ty
+
+The template pins ty 1.0.0 in `uv.lock`. The pre-commit hook runs the copy
+installed by uv, so the lockfile is the only place the version lives. Run the
+check with `make type-check`. Version 1.0 is stricter than the 0.0.x releases,
+so a project that grows from this template may meet these reports:
+
+- Rule names in `[tool.ty.rules]` must exist. ty warns about a name it does not
+  know, so fix the spelling or delete the line.
+- Remove any `# ty: ignore[...]` comment that is no longer needed. The
+  `unused-ignore-comment` rule reports them.
+- A function decorated with `@contextmanager` should be annotated as
+  returning `Generator[...]` from `collections.abc`, not `Iterator[...]`.
+- A subclass should not change the type of a variable it inherits from its
+  parent class.
+- A `dict[str, object]` of extra keyword arguments passed on with `**` to a typed
+  call is rejected. Annotate it as `dict[str, Any]` instead.
+- The `ty_extensions` helpers `is_subtype_of` and `TypeOf` no longer exist.
+  Write plain typed function calls in tests instead.
+
 ## Notebooks
 
 Notebooks live in `notebooks/` and are paired with `.py` files by Jupytext.
