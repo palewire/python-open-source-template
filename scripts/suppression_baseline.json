@@ -6,6 +6,13 @@
       "rule": "S603",
       "reason": "Commands are never shell strings.",
       "count": 2
+    },
+    {
+      "path": "scripts/worktree_prune.py",
+      "tool": "ruff",
+      "rule": "S603",
+      "reason": "fixed git and gh argument lists, no shell",
+      "count": 1
     }
   ]
 }
