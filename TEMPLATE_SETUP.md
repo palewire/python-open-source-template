@@ -24,6 +24,11 @@ Complete this checklist before the first release.
 - [ ] Set the `PACKAGE_IMPORT_NAME` repository variable to the package import
       name. This enables wheel-import and coverage checks in CI.
 - [ ] Configure required checks and review rules for the default branch.
+- [ ] Uncomment and edit `.github/CODEOWNERS` with your maintainers. A
+      CODEOWNERS file only requests reviews. To make them required, turn on
+      "Require review from Code Owners" under Settings > Branches (or in a
+      ruleset). A read-only check of another project found it was not enabled
+      and nobody had noticed.
 
 ## Release
 

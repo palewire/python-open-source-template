@@ -121,6 +121,22 @@ To approve a new suppression, first get a reviewer to agree. Then run
 and commit the baseline in the same pull request, so the diff shows the new
 entry.
 
+### Agent skills
+
+Skills are short instruction files that an assistant loads for a particular
+job. They live in `.github/skills/<name>/SKILL.md`, and this template ships
+two examples: `code-review` and `work-safely`. Run `make link-skills` (also part
+of `make bootstrap`) to link `.claude/skills` to that folder so Claude Code
+finds them. It is safe to re-run, and it refuses to replace a real
+`.claude/skills` folder.
+
+To add a skill, create `.github/skills/<name>/SKILL.md` that starts with a
+front matter block holding `name` (the same as the folder name) and
+`description` (what it does and when to use it), then plain-language steps.
+`tests/test_skills.py` checks this layout, and the Validate agent skills
+workflow runs `gh skill publish .github/skills --dry-run`, which publishes
+nothing.
+
 ## Generated files
 
 This template has no command-line tool yet, so it has no generated file of this
