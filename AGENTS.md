@@ -140,6 +140,14 @@ bots or several people merge all day, and a branch cut from it carries old code.
   resources across worktrees. Give each worktree separate ports, databases,
   caches, containers, and similar resources when tests use them.
 
+### Finish and clean up
+
+After a pull request merges, remove its worktree and local branch.
+`make prune-worktrees` lists what is safe to remove; add `ARGS=--apply` to
+remove those, one question at a time. Keep only a handful of worktrees open at
+once (about five), because each is a full copy with its own installed packages.
+Never delete a worktree that has uncommitted or unpushed work.
+
 After adding a library package, verify its wheel can be installed and imported:
 
 ```sh
