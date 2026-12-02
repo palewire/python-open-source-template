@@ -287,6 +287,8 @@ def bootstrap(cwd: Path, uv: str, runner: Runner) -> GitCheckout:
         (uv, "sync", "--all-groups", "--locked"),
         checkout.current,
     )
+    # Every step above is required and safe to re-run. Put any optional step
+    # (browsers, language servers) after this line, and let it fail softly.
     return checkout
 
 
