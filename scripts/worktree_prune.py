@@ -64,7 +64,7 @@ def run_command(
     program = shutil.which(argv[0])
     if program is None:
         raise FileNotFoundError(argv[0])
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603 - fixed git and gh argument lists, no shell
         [program, *argv[1:]],
         cwd=cwd,
         capture_output=True,
