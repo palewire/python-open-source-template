@@ -38,6 +38,23 @@ workers to reduce wall-clock time. At that point, change CI to use
 Complete `TEMPLATE_SETUP.md` before the first release. Set
 `PACKAGE_IMPORT_NAME` to enable CI package import and coverage checks.
 
+### Bootstrap is safe to re-run
+
+`make bootstrap` is safe to run again at any time: it keeps existing
+`.env.worktree` settings and installs only what the lock file lists. Every step
+it runs today is required, so a failure stops it. If you add an optional step
+(browsers, language servers), run it last, print a clear note when it fails, and
+carry on.
+
+### Missing `.env` file
+
+If your shell sets `UV_ENV_FILE=.env` but a fresh worktree has no `.env`, plain
+`uv run` stops with "No environment file found". The `make` targets handle this:
+they add `--no-env-file` only when the file uv would read is missing, so a file
+you chose, such as `UV_ENV_FILE=.env.local`, is still used when it exists. For
+other commands, use `make run ARGS="..."`. Never create or copy a `.env` just to
+silence the error.
+
 ## Documentation
 
 Document the package's public behavior in the Sphinx source under `docs/`.
