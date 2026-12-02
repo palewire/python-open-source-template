@@ -81,7 +81,7 @@ notebooks = [
     "xlrd",
     "openpyxl",
     "altair",
-    "vl-convert-python>=1.9.0",
+    "vl-convert-python>=1.9.0.post1",
 ]
 
 # Adopt a src/ layout when adding a library:

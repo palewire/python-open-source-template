@@ -4477,7 +4477,7 @@ notebooks = [
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "rich" },
-    { name = "vl-convert-python", specifier = ">=1.9.0" },
+    { name = "vl-convert-python", specifier = ">=1.9.0.post1" },
     { name = "xlrd" },
 ]
 test = [
