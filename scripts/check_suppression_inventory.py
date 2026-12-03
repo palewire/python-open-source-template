@@ -46,7 +46,7 @@ GROWTH_MESSAGE = (
 )
 
 NOQA = re.compile(
-    r"^(?:ruff:\s*)?noqa(?:\s*:\s*(?P<rules>[A-Za-z]+\d+(?:[,\s]+[A-Za-z]+\d+)*))?"
+    r"^(?:ruff:\s*)?noqa(?:\s*:\s*(?P<rules>[A-Za-z]+\d+(?:[,\s]+[A-Za-z]+\d+)*),?)?"
     r"(?:\s+(?P<reason>.*))?$",
     re.IGNORECASE,
 )

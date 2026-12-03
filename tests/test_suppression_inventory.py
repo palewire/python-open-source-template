@@ -181,3 +181,15 @@ def test_noqa_reason_without_dash_is_not_read_as_rules(tmp_path):
         ("S607", "fixed list"),
         ("E501", "dashed reason"),
     ]
+
+
+def test_noqa_with_trailing_comma_is_still_found(tmp_path):
+    (tmp_path / "module.py").write_text(
+        "a = 1  # noqa: E501,\nb = 2  # noqa: S603, S607, - fixed list\n"
+    )
+    found = inventory.scan(tmp_path)
+    assert [(item.rule, item.reason) for item in found] == [
+        ("E501", ""),
+        ("S603", "fixed list"),
+        ("S607", "fixed list"),
+    ]
