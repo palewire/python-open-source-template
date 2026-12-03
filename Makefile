@@ -10,7 +10,11 @@ TEST_ARGS ?=
 # does not exist (common in a fresh worktree). Skip dotenv loading only when the
 # file uv would read is missing; a file that exists is always used.
 ENV_FILE := $(or $(UV_ENV_FILE),.env)
-RUN = $(if $(UV_PYTHON),UV_PYTHON=$(UV_PYTHON)) $(UV) run $(if $(wildcard $(ENV_FILE)),,--no-env-file)
+# Escape spaces so wildcard treats a path with spaces as one filename.
+EMPTY :=
+SPACE := $(EMPTY) $(EMPTY)
+ENV_FILE_ESCAPED := $(subst $(SPACE),\$(SPACE),$(ENV_FILE))
+RUN = $(if $(UV_PYTHON),UV_PYTHON=$(UV_PYTHON)) $(UV) run $(if $(wildcard $(ENV_FILE_ESCAPED)),,--no-env-file)
 
 .PHONY: all help bootstrap prune-worktrees run install install-all install-dev install-test install-test-extras install-docs notebooks check verify diff-check lint format-check format fix type-check dependency-check workflow-check manifest-check test test-serial test-parallel coverage build package-check package-verify docs docs-check linkcheck build-docs serve-docs hooks clean suppression-check link-skills
 

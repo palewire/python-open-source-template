@@ -240,3 +240,46 @@ def test_outside_a_repository_is_an_error(
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     assert main([]) == 1
     assert "Not inside a git repository" in capsys.readouterr().out
+
+
+@pytest.mark.unit
+def test_a_folder_with_non_ascii_letters_is_read_correctly(repo: Path) -> None:
+    """Git quotes unusual paths unless told otherwise; the list must still match."""
+    path = repo.parent / "repo-café"
+    git(repo, "worktree", "add", "-b", "cafe", str(path), "origin/main")
+    git(repo, "push", "origin", "cafe:main")
+    git(repo, "fetch", "origin")
+    pruner = Pruner(repo)
+    assert path.resolve() in [wt.path for wt in pruner.worktrees]
+    result = {wt.branch: wt for wt in pruner.judge_all()}
+    assert result["cafe"].is_candidate
+
+
+@pytest.mark.unit
+def test_a_local_base_branch_keeps_its_slash(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A local branch named release/1.0 must not be cut down to 1.0."""
+    git(repo, "branch", "release/1.0", "origin/main")
+    asked: list[str] = []
+
+    def fake(cwd: Path, branch: str, base_branch: str = "main"):
+        asked.append(base_branch)
+
+    monkeypatch.setattr(worktree_prune, "find_merged_pr", fake)
+    Pruner(repo, "release/1.0").judge_all()
+    assert set(asked) == {"release/1.0"}
+    asked.clear()
+    Pruner(repo, "origin/main").judge_all()
+    assert set(asked) == {"main"}
+
+
+@pytest.mark.unit
+def test_a_branch_with_no_upstream_is_not_called_gone(repo: Path) -> None:
+    """Without a known upstream, 'no remote copy' proves nothing."""
+    work = repo.parent / "repo-open-work"
+    git(work, "push", "origin", "open-work:somewhere-else")
+    git(work, "branch", "--unset-upstream", "open-work")
+    git(repo, "push", "origin", "--delete", "open-work")
+    git(repo, "fetch", "--prune", "origin")
+    assert "not merged" in verdicts(repo)["open-work"]

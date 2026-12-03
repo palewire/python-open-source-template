@@ -210,43 +210,43 @@ class Pruner:
         Returns:
             One ``Worktree`` per entry, not yet judged.
         """
-        out = run_git(self.current, "worktree", "list", "--porcelain").stdout
+        # -z separates fields with NUL and prints paths as they are, so names
+        # with non-ASCII letters or odd characters are not quoted.
+        out = run_git(self.current, "worktree", "list", "--porcelain", "-z").stdout
         found: list[Worktree] = []
-        for block in out.strip().split("\n\n"):
-            fields = dict(
-                line.partition(" ")[::2] for line in block.splitlines() if line
-            )
-            if "worktree" not in fields:
+        fields: dict[str, str] = {}
+        # A blank field marks the end of one worktree's record.
+        for field in [*out.split("\0"), ""]:
+            if field:
+                key, _, value = field.partition(" ")
+                fields[key] = value
                 continue
-            branch = fields.get("branch", "").removeprefix("refs/heads/") or None
-            found.append(
-                Worktree(
-                    Path(fields["worktree"]).resolve(),
-                    branch,
-                    locked="locked" in fields,
+            if "worktree" in fields:
+                branch = fields.get("branch", "").removeprefix("refs/heads/") or None
+                found.append(
+                    Worktree(
+                        Path(fields["worktree"]).resolve(),
+                        branch,
+                        locked="locked" in fields,
+                    )
                 )
-            )
+            fields = {}
         return found
 
-    def has_remote_branch(self, branch: str) -> bool:
-        """Check whether a branch still exists on any remote copy.
+    def remote_branch_is_gone(self, branch: str) -> bool:
+        """Check whether a branch was pushed and its remote copy was deleted.
 
-        A branch counts when a remote branch with the same name exists, or when
-        the upstream it is set to track exists, even under a different name
-        (``task`` tracking ``origin/review-task``).
+        This is true only when the branch has an upstream set and that upstream
+        no longer exists, and no remote branch with the same name exists. A
+        branch that was never given an upstream is not "gone": it may simply
+        never have been pushed.
 
         Args:
             branch: Local branch name.
 
         Returns:
-            True if ``refs/remotes/*/<branch>`` exists, or the configured
-            upstream branch still exists.
+            True if the configured upstream is confirmed missing.
         """
-        out = run_git(
-            self.main, "for-each-ref", "--format=%(refname)", "refs/remotes"
-        ).stdout
-        if any(ref.split("/", 3)[-1] == branch for ref in out.splitlines() if ref):
-            return True
         upstream = run_git(
             self.main,
             "for-each-ref",
@@ -256,7 +256,31 @@ class Pruner:
         if not upstream:
             return False
         shown = run_git(self.main, "show-ref", "--verify", "--quiet", upstream)
-        return shown.returncode == 0
+        if shown.returncode == 0:
+            return False
+        out = run_git(
+            self.main, "for-each-ref", "--format=%(refname)", "refs/remotes"
+        ).stdout
+        return not any(
+            ref.split("/", 3)[-1] == branch for ref in out.splitlines() if ref
+        )
+
+    def base_branch_name(self) -> str:
+        """Name the base branch the way GitHub knows it.
+
+        ``origin/main`` becomes ``main``, but only when ``origin/main`` is a
+        remote-tracking branch. A local branch such as ``release/1.0`` is kept
+        whole.
+
+        Returns:
+            The branch name to give ``gh pr list --base``.
+        """
+        remote = run_git(
+            self.main, "show-ref", "--verify", "--quiet", f"refs/remotes/{self.base}"
+        )
+        if remote.returncode == 0:
+            return self.base.split("/", 1)[-1]
+        return self.base
 
     def judge(self, wt: Worktree) -> Worktree:
         """Run every safety check on one worktree and record the verdict.
@@ -300,7 +324,7 @@ class Pruner:
         pr = (
             None
             if merged_in_base
-            else find_merged_pr(self.main, wt.branch, self.base.split("/", 1)[-1])
+            else find_merged_pr(self.main, wt.branch, self.base_branch_name())
         )
         pr_covers_tip = pr is not None and pr[1] == tip
 
@@ -316,7 +340,7 @@ class Pruner:
             if not pr_covers_tip:
                 return keep(f"PR #{pr[0]} was merged but the branch has newer commits")
             reason = f"candidate: branch merged by PR #{pr[0]}"
-        elif not self.has_remote_branch(wt.branch):
+        elif self.remote_branch_is_gone(wt.branch):
             reason = "candidate: its remote branch is gone"
         else:
             return keep("branch is not merged yet")
