@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import tokenize
 from collections import Counter
@@ -30,21 +31,33 @@ import click
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = Path(__file__).with_name("suppression_baseline.json")
-SKIPPED_FOLDERS = {"build", "dist", "node_modules", "__pycache__", "_build"}
+SKIPPED_FOLDERS = {
+    "build",
+    "dist",
+    "node_modules",
+    "__pycache__",
+    "_build",
+    "venv",
+    "env",
+    "ENV",
+}
 GROWTH_MESSAGE = (
     "New suppression entries require --allow-growth and reviewer agreement."
 )
 
 NOQA = re.compile(
-    r"^(?:ruff:\s*)?noqa(?:\s*:\s*(?P<rules>[^-]*?))?(?:\s+-\s*(?P<reason>.*))?$",
+    r"^(?:ruff:\s*)?noqa(?:\s*:\s*(?P<rules>[A-Za-z]+\d+(?:[,\s]+[A-Za-z]+\d+)*))?"
+    r"(?:\s+(?P<reason>.*))?$",
     re.IGNORECASE,
 )
+# After the directive, anything separated by whitespace counts as the reason,
+# with or without a leading " - ".
 TY_IGNORE = re.compile(
-    r"^ty:\s*ignore(?:\[(?P<rules>[^\]]+)\])?(?:\s+-\s*(?P<reason>.*))?$",
+    r"^ty:\s*ignore(?P<all>-all)?(?:\[(?P<rules>[^\]]+)\])?(?:\s+(?P<reason>.*))?$",
     re.IGNORECASE,
 )
 TYPE_IGNORE = re.compile(
-    r"^type:\s*ignore(?:\[(?P<rules>[^\]]+)\])?(?:\s+-\s*(?P<reason>.*))?$",
+    r"^type:\s*ignore(?:\[(?P<rules>[^\]]+)\])?(?:\s+(?P<reason>.*))?$",
     re.IGNORECASE,
 )
 
@@ -104,6 +117,14 @@ def parse_comment(path: str, line: int, comment: str) -> list[Suppression]:
         ''
         >>> parse_comment("a.py", 1, "# type: ignore")[0].rule
         'unscoped'
+        >>> parse_comment("a.py", 1, "# type: ignore[assignment] legacy workaround")[
+        ...     0
+        ... ].reason
+        'legacy workaround'
+        >>> parse_comment("a.py", 1, "# ty: ignore-all[unresolved-import]")[0].rule
+        'unresolved-import'
+        >>> parse_comment("a.py", 1, "# noqa: E501 long url")[0].reason
+        'long url'
         >>> parse_comment("a.py", 1, "# explains why noqa is rare")
         []
     """
@@ -118,6 +139,8 @@ def parse_comment(path: str, line: int, comment: str) -> list[Suppression]:
                 rule for rule in re.split(r"[,\s]+", match.group("rules") or "") if rule
             ]
             reason = (match.group("reason") or "").strip()
+            if tool in ("ty", "ruff"):
+                reason = re.sub(r"^-\s+", "", reason)
             found.extend(
                 Suppression(path, line, tool, rule, reason)
                 for rule in rules or ["unscoped"]
@@ -147,16 +170,25 @@ def scan(root: Path) -> list[Suppression]:
         ['E501']
     """
     found = []
-    for path in sorted(root.rglob("*.py")):
-        parts = path.relative_to(root).parts
-        if any(part.startswith(".") or part in SKIPPED_FOLDERS for part in parts[:-1]):
-            continue
-        relative = "/".join(parts)
-        source = path.read_text(encoding="utf-8")
-        for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.type == tokenize.COMMENT:
-                found.extend(parse_comment(relative, token.start[0], token.string))
-    return found
+    for folder, subfolders, files in os.walk(root):
+        # Prune before descending so skipped folders are never walked.
+        subfolders[:] = sorted(
+            name
+            for name in subfolders
+            if not name.startswith(".")
+            and name not in SKIPPED_FOLDERS
+            and not (Path(folder) / name / "pyvenv.cfg").exists()
+        )
+        for name in sorted(files):
+            if not name.endswith(".py"):
+                continue
+            path = Path(folder) / name
+            relative = path.relative_to(root).as_posix()
+            source = path.read_text(encoding="utf-8")
+            for token in tokenize.generate_tokens(io.StringIO(source).readline):
+                if token.type == tokenize.COMMENT:
+                    found.extend(parse_comment(relative, token.start[0], token.string))
+    return sorted(found, key=lambda item: (item.path, item.line))
 
 
 def count(suppressions: list[Suppression]) -> Counter[Key]:
