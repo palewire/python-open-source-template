@@ -21,6 +21,9 @@ Git tags through `setuptools-scm`; do not edit a version file.
 - [ ] With explicit human approval, create or confirm the exact version tag on
       the release PR's merge commit to trigger package publication.
 - [ ] Confirm the release workflow published the expected package to PyPI.
+- [ ] After the first release of a new package, add it to your own package
+      indexes, such as a GitHub profile README or a personal code listing.
+      Skip this for later releases.
 - [ ] Complete the post-merge GitHub Release follow-up below.
 - [ ] Confirm the documentation workflow deployed the matching Sphinx site.
 
