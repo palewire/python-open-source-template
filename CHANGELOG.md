@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Release checklist step to add a newly released package to your own package
+  indexes.
+
 ### Changed
 
 ### Fixed
