@@ -1,0 +1,20 @@
+name: Dependabot auto-merge
+description: Merge routine Dependabot updates once the required checks pass.
+runs:
+  using: composite
+  steps:
+    - id: metadata
+      uses: dependabot/fetch-metadata@v3.1.0
+      # A failure here must still reach the next step, which turns auto-merge off.
+      continue-on-error: true
+    - name: Apply the merge rules
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        NUMBER: ${{ github.event.pull_request.number }}
+        BASE: ${{ github.event.pull_request.base.ref }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        METADATA: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/run.sh"'

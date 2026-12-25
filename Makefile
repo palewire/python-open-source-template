@@ -16,7 +16,7 @@ SPACE := $(EMPTY) $(EMPTY)
 ENV_FILE_ESCAPED := $(subst $(SPACE),\$(SPACE),$(ENV_FILE))
 RUN = $(if $(UV_PYTHON),UV_PYTHON=$(UV_PYTHON)) $(UV) run $(if $(wildcard $(ENV_FILE_ESCAPED)),,--no-env-file)
 
-.PHONY: all help bootstrap prune-worktrees run install install-all install-dev install-test install-test-extras install-docs notebooks check verify diff-check lint format-check format fix type-check dependency-check workflow-check manifest-check test test-serial test-parallel coverage build package-check package-verify docs docs-check linkcheck build-docs serve-docs hooks clean suppression-check link-skills
+.PHONY: all help bootstrap prune-worktrees run install install-all install-dev install-test install-test-extras install-docs notebooks check verify diff-check lint format-check format fix type-check dependency-check workflow-check action-check manifest-check test test-serial test-parallel coverage build package-check package-verify docs docs-check linkcheck build-docs serve-docs hooks clean suppression-check link-skills
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -63,7 +63,7 @@ notebooks: ## Launch JupyterLab with a generated token for assistant collaborati
 
 all: verify ## Run the complete verification suite
 
-check: diff-check lint format-check type-check dependency-check workflow-check suppression-check ## Run fast, non-mutating code checks
+check: diff-check lint format-check type-check dependency-check workflow-check action-check suppression-check ## Run fast, non-mutating code checks
 
 verify: check test manifest-check build docs-check ## Run all local CI checks
 
@@ -94,6 +94,11 @@ workflow-check: ## Audit GitHub Actions workflows with Zizmor
 
 suppression-check: ## Fail if lint or type-check suppressions grew past the baseline
 	$(RUN) python scripts/check_suppression_inventory.py
+
+action-check: ## Test the shared auto-merge script, where this project has it
+	@if [ -f .github/actions/dependabot-automerge/test.sh ]; then \
+		bash .github/actions/dependabot-automerge/test.sh; \
+	fi
 
 manifest-check: ## Check source distribution contents
 	$(RUN) check-manifest

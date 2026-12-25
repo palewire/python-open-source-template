@@ -24,6 +24,13 @@ Complete this checklist before the first release.
 - [ ] Set the `PACKAGE_IMPORT_NAME` repository variable to the package import
       name. This enables wheel-import and coverage checks in CI.
 - [ ] Configure required checks and review rules for the default branch.
+- [ ] To let routine Dependabot updates merge by themselves, require the `ci-ok`
+      check on the default branch and turn on "Allow auto-merge" and "Allow
+      squash merging". Leave a job out of `ci-ok`'s `needs` list and it will not
+      block a merge.
+- [ ] Delete `.github/actions/dependabot-automerge/` and
+      `tests/test_dependabot_automerge.py`. The workflow uses the template's copy
+      of the rules, so a local copy would only go stale.
 - [ ] Uncomment and edit `.github/CODEOWNERS` with your maintainers. A
       CODEOWNERS file only requests reviews. To make them required, turn on
       "Require review from Code Owners" under Settings > Branches (or in a
