@@ -9,7 +9,7 @@ reviewed() {
   local count
   count=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/reviews" --jq \
     ".[] | select(.user.login == \"copilot-pull-request-reviewer[bot]\" and .commit_id == \"$HEAD_SHA\")
-      | select((.body // \"\") | test(\"encountered an error|unable to review\"; \"i\") | not) | .id")
+      | select((.body // \"\") | test(\"^Copilot (encountered an error|was unable to review)\"; \"i\") | not) | .id")
   [ -n "$count" ]
 }
 

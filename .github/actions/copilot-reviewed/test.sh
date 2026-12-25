@@ -38,5 +38,6 @@ expect "$(review old 'Looks fine')" 1
 expect "$(review abc 'Looks fine' someone)" 1
 expect "$(review abc 'Copilot encountered an error and was unable to review')" 1
 expect "$(review abc 'Copilot was unable to review: quota limit')" 1
+expect "$(review abc 'The check rejects a notice saying Copilot was unable to review')" 0
 expect "[]" 1
-echo "Copilot review check: 7 cases passed."
+echo "Copilot review check: 8 cases passed."

@@ -23,4 +23,4 @@ jobs:
     permissions:
       pull-requests: write
     steps:
-      - uses: palewire/python-open-source-template/.github/actions/copilot-reviewed@copilot-review
+      - uses: palewire/python-open-source-template/.github/actions/copilot-reviewed@main
