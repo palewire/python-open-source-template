@@ -70,6 +70,7 @@ class SubprocessRunner:
             check=True,
             stdout=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
         )
         return result.stdout
 
