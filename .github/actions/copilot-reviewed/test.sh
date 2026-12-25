@@ -2,6 +2,16 @@
 # Run run.sh against a fake gh that returns a chosen set of reviews.
 set -euo pipefail
 
+# The fake gh needs jq. GitHub's runners have it, so CI never skips.
+if ! command -v jq >/dev/null; then
+  if [ -n "${CI:-}" ]; then
+    echo "jq is required to test the Copilot review check." >&2
+    exit 1
+  fi
+  echo "Copilot review check: skipped, because jq is not installed."
+  exit 0
+fi
+
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
