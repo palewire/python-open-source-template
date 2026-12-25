@@ -59,7 +59,7 @@ for workflow in $DEPLOY_WORKFLOWS; do
   runs=$(gh run list --repo "$REPO" --workflow "$workflow" --branch "$BASE" \
     --commit "$tip" --json event,conclusion \
     --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")
-      | select(.conclusion != "failure" and .conclusion != "cancelled")] | length')
+      | select(.conclusion == "success" or (.conclusion // "") == "")] | length')
   if [ "$runs" != 0 ]; then
     echo "$workflow already has a run for $tip, which includes $commit."
   elif gh workflow run "$workflow" --repo "$REPO" --ref "$BASE"; then
