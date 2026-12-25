@@ -51,10 +51,13 @@ project's user documentation lives elsewhere.
       and `copilot-reviewed` checks on the default branch and turn on "Allow auto-merge" and "Allow
       squash merging". Leave a job out of `ci-ok`'s `needs` list and it will not
       block a merge.
+- [ ] If your site deploys on push, list its workflows under `deploy-workflows` in
+      `dependabot-automerge.yaml`. An automatic merge starts no push workflows, so
+      each one also needs `workflow_dispatch`, limited to `main`.
 - [ ] To hold every merge for a Copilot review, require the `copilot-reviewed`
       check, turn on "Require conversation resolution before merging", and add a
       ruleset that requests Copilot code review on each push. Copilot cannot
-      read lock files, so lock-only changes pass with no real review.
+      read lock files, so lock-only changes pass at once with no review.
 - [ ] Delete `.github/actions/copilot-reviewed/`, which the workflow reads from
       the template.
 - [ ] Delete `.github/actions/dependabot-automerge/` and

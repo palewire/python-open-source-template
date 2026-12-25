@@ -1,5 +1,15 @@
 name: Dependabot auto-merge
 description: Merge routine Dependabot updates once the required checks pass.
+inputs:
+  deploy-workflows:
+    description: >-
+      Workflow files to start after the pull request merges, separated by spaces.
+      A merge made by the workflow token starts no push workflows. Needs the
+      `actions: write` permission, and each workflow needs `workflow_dispatch`.
+    default: ""
+  wait-minutes:
+    description: How long to wait for the merge before giving up. Keep the job's timeout longer.
+    default: "45"
 runs:
   using: composite
   steps:
@@ -16,5 +26,8 @@ runs:
         BASE: ${{ github.event.pull_request.base.ref }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         METADATA: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        DEPLOY_WORKFLOWS: ${{ inputs.deploy-workflows }}
+        WAIT_MINUTES: ${{ inputs.wait-minutes }}
         ACTION_PATH: ${{ github.action_path }}
       run: '"$ACTION_PATH/run.sh"'

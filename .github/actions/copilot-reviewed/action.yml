@@ -1,5 +1,5 @@
 name: Copilot reviewed
-description: Ask Copilot to review a pull request and pass only once it has reviewed the latest commit.
+description: Ask Copilot to review a pull request and pass only once it has reviewed the latest commit. Changes to lock files alone pass at once.
 runs:
   using: composite
   steps:
