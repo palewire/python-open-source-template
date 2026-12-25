@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Release checklist step to add a newly released package to your own package
   indexes.
+- Add project-neutral Context7 configuration, opt-in index refresh automation,
+  and setup guidance for generated projects.
 
 ### Changed
 
