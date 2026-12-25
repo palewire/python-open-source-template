@@ -15,9 +15,13 @@ tries=${WAIT_TRIES:-$((${WAIT_MINUTES:-45} * 60 / wait_seconds))}
 merged=false
 for ((i = 0; i < tries; i++)); do
   # A failed look is not an answer, so try again.
-  if pull=$(gh pr view "$NUMBER" --repo "$REPO" --json state,headRefOid,mergedBy,mergeCommit \
-    --jq '[.state, .headRefOid, .mergedBy.login // "-", .mergeCommit.oid // "-"] | @tsv'); then
-    IFS=$'\t' read -r state head merger commit <<<"$pull"
+  if pull=$(gh pr view "$NUMBER" --repo "$REPO" --json state,headRefOid,baseRefName,mergedBy,mergeCommit \
+    --jq '[.state, .headRefOid, .baseRefName, .mergedBy.login // "-", .mergeCommit.oid // "-"] | @tsv'); then
+    IFS=$'\t' read -r state head target merger commit <<<"$pull"
+    if [ "$target" != "$BASE" ]; then
+      echo "Now targets $target, not $BASE. Nothing to deploy from here."
+      exit 0
+    fi
     if [ "$head" != "$HEAD_SHA" ]; then
       echo "There is a newer commit. The run for that commit takes over."
       exit 0
@@ -47,12 +51,17 @@ if [ "$merger" != "app/github-actions" ]; then
   exit 0
 fi
 
+# A started workflow runs the branch's newest commit, which may be past this
+# pull request's merge commit, so look for runs of that one.
+tip=$(gh api "repos/$REPO/commits/$BASE" --jq .sha)
 failed=0
 for workflow in $DEPLOY_WORKFLOWS; do
-  runs=$(gh run list --repo "$REPO" --workflow "$workflow" --commit "$commit" --json event \
-    --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
+  runs=$(gh run list --repo "$REPO" --workflow "$workflow" --branch "$BASE" \
+    --commit "$tip" --json event,conclusion \
+    --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")
+      | select(.conclusion != "failure" and .conclusion != "cancelled")] | length')
   if [ "$runs" != 0 ]; then
-    echo "$workflow already ran for $commit."
+    echo "$workflow already has a run for $tip, which includes $commit."
   elif gh workflow run "$workflow" --repo "$REPO" --ref "$BASE"; then
     echo "Started $workflow."
   else

@@ -17,6 +17,7 @@ case "$*" in
   *autoMergeRequest*) echo "$WAS_ON" ;;
   *mergedBy*) printf '%b\n' "$PULL" ;;
   *"--json state"*) echo "${STATE:-OPEN}" ;;
+  *commits/main*) echo def ;;
   "run list"*) echo "$RUNS" ;;
   "workflow run"*) exit "${DISPATCH_EXIT:-0}" ;;
 esac
@@ -40,8 +41,8 @@ expect() {
 expect 'ci-ok\ncopilot-reviewed' false "pr merge 7 --repo o/r --auto --squash --match-head-commit abc"
 expect Build true "pr merge 7 --repo o/r --disable-auto"
 expect Build false ""
-# Arguments: what gh says about the pull request (state, head, who merged it and
-# the merge commit), how many deploy runs that commit has, the expected exit code
+# Arguments: what gh says about the pull request (state, head, base, who merged
+# it and the merge commit), how many deploy runs the branch tip has, the expected exit code
 # and the expected deploy command.
 expect_deploy() {
   : >"$LOG"
@@ -55,13 +56,14 @@ expect_deploy() {
   fi
 }
 
-merged='MERGED\tabc\tapp/github-actions\tdef'
+merged='MERGED\tabc\tmain\tapp/github-actions\tdef'
 started="workflow run build.yaml --repo o/r --ref main"
 expect_deploy "$merged" 0 0 "$started"
 expect_deploy "$merged" 1 0 ""
-expect_deploy 'MERGED\tabc\tpalewire\tdef' 0 0 ""
-expect_deploy 'OPEN\tabc\t-\t-' 0 1 ""
-expect_deploy 'CLOSED\tabc\t-\t-' 0 0 ""
-expect_deploy 'MERGED\tnewer\tapp/github-actions\tdef' 0 0 ""
+expect_deploy 'MERGED\tabc\tmain\tpalewire\tdef' 0 0 ""
+expect_deploy 'OPEN\tabc\tmain\t-\t-' 0 1 ""
+expect_deploy 'MERGED\tabc\told\tapp/github-actions\tdef' 0 0 ""
+expect_deploy 'CLOSED\tabc\tmain\t-\t-' 0 0 ""
+expect_deploy 'MERGED\tnewer\tmain\tapp/github-actions\tdef' 0 0 ""
 DISPATCH_EXIT=1 expect_deploy "$merged" 0 1 "$started"
-echo "Auto-merge script: 10 cases passed."
+echo "Auto-merge script: 11 cases passed."
