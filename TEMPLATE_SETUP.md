@@ -24,10 +24,16 @@ Complete this checklist before the first release.
 - [ ] Set the `PACKAGE_IMPORT_NAME` repository variable to the package import
       name. This enables wheel-import and coverage checks in CI.
 - [ ] Configure required checks and review rules for the default branch.
-- [ ] To let routine Dependabot updates merge by themselves, require the `ci-ok`
-      check on the default branch and turn on "Allow auto-merge" and "Allow
+- [ ] To let routine Dependabot updates merge by themselves, require both the `ci-ok`
+      and `copilot-reviewed` checks on the default branch and turn on "Allow auto-merge" and "Allow
       squash merging". Leave a job out of `ci-ok`'s `needs` list and it will not
       block a merge.
+- [ ] To hold every merge for a Copilot review, require the `copilot-reviewed`
+      check, turn on "Require conversation resolution before merging", and add a
+      ruleset that requests Copilot code review on each push. Copilot cannot
+      read lock files, so lock-only changes pass with no real review.
+- [ ] Delete `.github/actions/copilot-reviewed/`, which the workflow reads from
+      the template.
 - [ ] Delete `.github/actions/dependabot-automerge/` and
       `tests/test_dependabot_automerge.py`. The workflow uses the template's copy
       of the rules, so a local copy would only go stale.

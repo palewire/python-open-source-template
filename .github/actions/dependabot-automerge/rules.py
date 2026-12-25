@@ -2,7 +2,7 @@
 
 The rules, all of which must hold:
 
-* The default branch requires the ``ci-ok`` check.
+* The default branch requires the ``ci-ok`` and ``copilot-reviewed`` checks.
 * Every commit is a verified commit by Dependabot.
 * Every package moves by a patch or minor version.
 * A package below version 1.0 moves by a patch only.
@@ -19,7 +19,7 @@ import re
 import sys
 from dataclasses import dataclass
 
-REQUIRED_CHECK = "ci-ok"
+REQUIRED_CHECKS = ("ci-ok", "copilot-reviewed")
 BOT = "dependabot[bot]"
 PATCH = "version-update:semver-patch"
 MINOR = "version-update:semver-minor"
@@ -129,12 +129,15 @@ class PullRequest:
 
         Examples:
             >>> good = [Update("a", PATCH, "1.0.0", "1.0.1")]
-            >>> PullRequest(good, [(BOT, True)], ["ci-ok"]).problems()
+            >>> PullRequest(good, [(BOT, True)], list(REQUIRED_CHECKS)).problems()
             []
         """
         found = []
-        if REQUIRED_CHECK not in self.required_checks:
-            found.append(f"the branch does not require the {REQUIRED_CHECK} check")
+        found.extend(
+            f"the branch does not require the {name} check"
+            for name in REQUIRED_CHECKS
+            if name not in self.required_checks
+        )
         if not self.commits or any(c != (BOT, True) for c in self.commits):
             found.append("not every commit is a verified Dependabot commit")
         if not self.updates:
