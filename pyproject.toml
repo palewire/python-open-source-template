@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "your-package-name"
 dynamic = ["version"]
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = []
 authors = [{ name = "Your Name", email = "you@example.com" }]
 description = "A short description of your package"
@@ -17,8 +17,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
@@ -94,7 +92,7 @@ notebooks = [
 [tool.setuptools_scm]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py313"
 # pydoclint (DOC) rules are still in preview, so opt in to them by name only.
 preview = true
 
@@ -196,7 +194,7 @@ relative_files = true
 omit = ["*/__pycache__/*"]
 
 [tool.ty.environment]
-python-version = "3.11"
+python-version = "3.13"
 
 [tool.ty.src]
 # Set include = ["src/your_package_name"] after adding the library package.
