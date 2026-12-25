@@ -35,7 +35,9 @@ def row(kind: str, old: str, new: str, name: str = "pkg") -> dict[str, str]:
 
 
 def problems(
-    *rows: dict, commits: str = "dependabot[bot]\ttrue", checks: str = "ci-ok"
+    *rows: dict,
+    commits: str = "dependabot[bot]\ttrue",
+    checks: str = "ci-ok\ncopilot-reviewed",
 ):
     pr = rules.PullRequest.from_text(json.dumps(rows), commits, checks)
     return pr.problems()
@@ -89,12 +91,15 @@ def test_other_commits_stop_the_merge(commits: str) -> None:
 
 
 @pytest.mark.unit
-def test_a_branch_without_the_required_check_never_merges() -> None:
-    assert problems(row("patch", "1.0.0", "1.0.1"), checks="Build")
+@pytest.mark.parametrize("checks", ["Build", "ci-ok", "copilot-reviewed"])
+def test_a_branch_without_both_required_checks_never_merges(checks: str) -> None:
+    assert problems(row("patch", "1.0.0", "1.0.1"), checks=checks)
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("metadata", ["", "[]", "null", "{}", '[{"x": 1}]'])
 def test_unreadable_metadata_never_merges(metadata: str) -> None:
-    pr = rules.PullRequest.from_text(metadata, "dependabot[bot]\ttrue", "ci-ok")
+    pr = rules.PullRequest.from_text(
+        metadata, "dependabot[bot]\ttrue", "ci-ok\ncopilot-reviewed"
+    )
     assert pr.problems()

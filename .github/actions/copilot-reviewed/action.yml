@@ -1,0 +1,13 @@
+name: Copilot reviewed
+description: Ask Copilot to review a pull request and pass only once it has reviewed the latest commit.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$ACTION_PATH/run.sh"'

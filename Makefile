@@ -95,10 +95,10 @@ workflow-check: ## Audit GitHub Actions workflows with Zizmor
 suppression-check: ## Fail if lint or type-check suppressions grew past the baseline
 	$(RUN) python scripts/check_suppression_inventory.py
 
-action-check: ## Test the shared auto-merge script, where this project has it
-	@if [ -f .github/actions/dependabot-automerge/test.sh ]; then \
-		bash .github/actions/dependabot-automerge/test.sh; \
-	fi
+action-check: ## Test the shared action scripts, where this project has it
+	@for script in .github/actions/*/test.sh; do \
+		if [ -f "$$script" ]; then bash "$$script" || exit 1; fi; \
+	done
 
 manifest-check: ## Check source distribution contents
 	$(RUN) check-manifest

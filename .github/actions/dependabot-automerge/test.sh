@@ -12,7 +12,7 @@ echo "$*" >>"$LOG"
 case "$*" in
   *pulls/7/commits*) printf 'dependabot[bot]\ttrue\n' ;;
   *rules/branches*) ;;
-  *branches/main*) echo "$CHECK" ;;
+  *branches/main*) printf '%b\n' "$CHECK" ;;
   "pr view"*) echo "$WAS_ON" ;;
 esac
 EOF
@@ -32,7 +32,7 @@ expect() {
   fi
 }
 
-expect ci-ok false "pr merge 7 --repo o/r --auto --squash --match-head-commit abc"
+expect 'ci-ok\ncopilot-reviewed' false "pr merge 7 --repo o/r --auto --squash --match-head-commit abc"
 expect Build true "pr merge 7 --repo o/r --disable-auto"
 expect Build false ""
 echo "Auto-merge script: 3 cases passed."
