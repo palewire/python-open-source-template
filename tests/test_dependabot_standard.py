@@ -6,8 +6,8 @@ import yaml
 
 from scripts.dependabot_standard import (
     Checker,
+    ExistingFile,
     Generator,
-    IgnoreBlocks,
     RepoFacts,
     Update,
 )
@@ -67,7 +67,7 @@ def test_ignore_block_is_kept() -> None:
 def test_unexplained_ignore_is_reported() -> None:
     facts = RepoFacts("x", "main", ["uv.lock"])
     text = Generator(facts).render() + '    ignore:\n      - dependency-name: "foo"\n'
-    assert IgnoreBlocks.unexplained(text) == ["uv / foo"]
+    assert ExistingFile(text).unexplained() == ["uv / foo"]
     assert any("ignore without a comment" in p for p in Checker.drift(facts, text))
 
 
@@ -93,3 +93,63 @@ def test_directories_list_is_kept() -> None:
     text = Generator(facts, existing).render()
     assert '      - "/system"' in text
     assert Checker.drift(facts, text) == []
+
+
+UV = RepoFacts("x", "main", ["uv.lock"])
+
+
+def test_odd_layouts_keep_ignore_rules() -> None:
+    text = (
+        "version: 2\nupdates:\n"
+        "- directory: /\n  package-ecosystem: uv\n"
+        "  ignore: # Pinned for Python 3.11.\n"
+        "  - dependency-name: foo\n    versions: ['>=2']\n"
+    )
+    out = Generator(UV, text).render()
+    assert "Pinned for Python 3.11" in out
+    assert '"versions": ' not in out
+    assert 'versions: [">=2"]' in out
+    assert not any("ignore" in p for p in Checker.drift(UV, out))
+
+
+def test_ignore_kept_for_every_listed_folder() -> None:
+    facts = RepoFacts("x", "main", ["web/package.json", "api/package.json"])
+    text = (
+        "version: 2\nupdates:\n"
+        '  - package-ecosystem: "npm"\n    directories: ["/web", "/api"]\n'
+        '    ignore:\n      # Because.\n      - dependency-name: "foo"\n'
+    )
+    out = Generator(facts, text).render()
+    assert out.count("package-ecosystem") == 1
+    assert "# Because." in out
+
+
+def test_exempt_repo_generates_nothing() -> None:
+    assert Generator(RepoFacts("kip", "main", ["uv.lock"])).render() == ""
+
+
+def test_invalid_yaml_is_reported() -> None:
+    assert Checker.drift(UV, "updates: [")[0].startswith("invalid YAML")
+    assert Checker.drift(UV, "version: 2\nupdates: 3\n") != []
+
+
+def test_existing_file_with_nothing_to_update_is_drift() -> None:
+    facts = RepoFacts("x", "main", [])
+    assert Checker.drift(facts, "version: 2\nupdates: []\n") != []
+    assert Checker.drift(RepoFacts("kip", "main", []), "") != []
+
+
+def test_version_is_required() -> None:
+    text = Generator(UV).render().replace("version: 2", "version: 1")
+    assert "version should be 2" in Checker.drift(UV, text)
+
+
+def test_overlapping_folders_are_merged() -> None:
+    facts = RepoFacts("x", "main", ["package.json", "web/package.json"])
+    text = (
+        "version: 2\nupdates:\n"
+        '  - package-ecosystem: "npm"\n    directories: ["/", "/web"]\n'
+    )
+    out = Generator(facts, text).render()
+    assert out.count("package-ecosystem") == 1
+    assert Checker.drift(facts, out) == []

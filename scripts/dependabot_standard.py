@@ -25,10 +25,13 @@ from __future__ import annotations
 import base64
 import fnmatch
 import json
+import re
 import sys
 import time
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 import click
 import yaml
@@ -38,6 +41,7 @@ from scripts.worktree_prune import run_command
 OWNER = "palewire"
 AUTOMERGE_WORKFLOW = ".github/workflows/dependabot-automerge.yaml"
 DEPENDABOT_PATH = ".github/dependabot.yml"
+DEPENDABOT_PATHS = (DEPENDABOT_PATH, ".github/dependabot.yaml")
 
 #: Repositories that are only notes or data and get no Dependabot file.
 EXEMPT = frozenset({
@@ -232,83 +236,160 @@ class RepoFacts:
         return out
 
 
-class IgnoreBlocks:
-    """Pull ``ignore`` blocks, with their comments, out of an existing file.
+class ExistingFile:
+    """A dependabot.yml that is already in a repository.
 
-    Ignore rules are deliberate, so the generator copies them as they are.
+    Reads the file with a YAML parser, so layout and key order do not matter.
+    The comments are read from the text, because a parser drops them.
+
+    Attributes:
+        entries: The ``updates`` entries, each a dict.
+        error: A plain-language problem with the file, or None if it parses.
+        version: The value of the top-level ``version`` key.
     """
 
+    def __init__(self, text: str) -> None:
+        """Parse the text.
+
+        Args:
+            text: Contents of a dependabot.yml file.
+        """
+        self.text = text
+        self.entries: list[dict[str, Any]] = []
+        self.error: str | None = None
+        self.version: object = None
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as err:
+            self.error = f"invalid YAML: {str(err).splitlines()[0]}"
+            return
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            self.error = "the file is not a YAML mapping"
+            return
+        self.version = data.get("version")
+        updates = data.get("updates")
+        if updates is None:
+            updates = []
+        if not isinstance(updates, list) or not all(
+            isinstance(u, dict) and "package-ecosystem" in u for u in updates
+        ):
+            self.error = "updates must be a list of entries with package-ecosystem"
+            return
+        self.entries = updates
+
     @staticmethod
-    def split_entries(text: str) -> list[list[str]]:
-        """Split a file into the lines of each ``updates`` entry.
+    def folders(entry: dict[str, Any]) -> list[str]:
+        """List the folders one entry covers.
 
         Args:
-            text: Contents of a dependabot.yml file.
+            entry: One ``updates`` entry.
 
         Returns:
-            One list of lines per entry. Lines before the first entry are dropped.
-        """
-        entries: list[list[str]] = []
-        for line in text.splitlines():
-            if line.startswith("  - package-ecosystem:"):
-                entries.append([])
-            if entries:
-                entries[-1].append(line)
-        return entries
+            The ``directories`` list, or the single ``directory`` (default ``/``).
 
-    @classmethod
-    def extract(cls, text: str) -> dict[tuple[str, str], list[str]]:
-        """Find the ignore block of each entry.
+        Examples:
+            >>> ExistingFile.folders({"directory": "/web"})
+            ['/web']
+        """
+        return list(entry.get("directories") or [entry.get("directory", "/")])
+
+    def _chunks(self) -> list[list[str]]:
+        """Split the text into the lines of each entry, whatever the layout.
+
+        Returns:
+            One list of lines per ``updates`` entry, in file order.
+        """
+        lines = self.text.splitlines()
+        start = next(
+            (
+                i
+                for i, line in enumerate(lines)
+                if re.match(r"updates:\s*(#.*)?$", line)
+            ),
+            None,
+        )
+        if start is None:
+            return []
+        dashes = [
+            i
+            for i in range(start + 1, len(lines))
+            if lines[i].strip().startswith("- ") or lines[i].strip() == "-"
+        ]
+        if not dashes:
+            return []
+        indent = len(lines[dashes[0]]) - len(lines[dashes[0]].lstrip())
+        starts = [i for i in dashes if len(lines[i]) - len(lines[i].lstrip()) == indent]
+        starts.append(len(lines))
+        return [lines[a:b] for a, b in pairwise(starts)]
+
+    @staticmethod
+    def _comments(chunk: list[str], count: int) -> list[list[str]]:
+        """Find the comments that sit above each ignore rule of one entry.
 
         Args:
-            text: Contents of a dependabot.yml file.
+            chunk: The lines of one entry.
+            count: How many ignore rules the parser found.
 
         Returns:
-            Map from (ecosystem, directory) to the lines of the block,
-            including comment lines directly above ``ignore:``.
+            One list of comment texts per rule. Comments above ``ignore:`` or
+            after it on the same line count for the first rule.
         """
-        result: dict[tuple[str, str], list[str]] = {}
-        for lines in cls.split_entries(text):
-            data = yaml.safe_load("\n".join(lines))
-            if not data or not data[0].get("ignore"):
+        found: list[list[str]] = []
+        pending: list[str] = []
+        seen = False
+        for line in chunk:
+            stripped = line.strip()
+            match = re.match(r"(?:-\s+)?ignore:\s*(#\s*(.*))?$", stripped)
+            if match and not seen:
+                seen = True
+                if match.group(2):
+                    pending.append(match.group(2))
+            elif stripped.startswith("#"):
+                pending.append(stripped.lstrip("# "))
+            elif seen and "dependency-name" in stripped:
+                found.append(pending)
+                pending = []
+            elif not seen:
+                pending = []
+        found += [[] for _ in range(count - len(found))]
+        return found[:count]
+
+    def ignore_rules(
+        self,
+    ) -> dict[tuple[str, str], list[tuple[dict[str, Any], list[str]]]]:
+        """Collect ignore rules with their comments.
+
+        Returns:
+            Map from (ecosystem, folder) to a list of (rule, comment lines).
+        """
+        chunks = self._chunks()
+        result: dict[tuple[str, str], list[tuple[dict[str, Any], list[str]]]] = {}
+        for i, entry in enumerate(self.entries):
+            rules = entry.get("ignore") or []
+            if not rules:
                 continue
-            key = (data[0]["package-ecosystem"], data[0].get("directory", "/"))
-            start = next(i for i, line in enumerate(lines) if line.strip() == "ignore:")
-            first = start
-            while first > 0 and lines[first - 1].strip().startswith("#"):
-                first -= 1
-            end = start + 1
-            while end < len(lines) and (
-                not lines[end].strip() or lines[end].startswith("      ")
-            ):
-                end += 1
-            block = lines[first:end]
-            while block and not block[-1].strip():
-                block.pop()
-            result[key] = block
+            chunk = chunks[i] if len(chunks) == len(self.entries) else []
+            comments = self._comments(chunk, len(rules))
+            pairs = list(zip(rules, comments, strict=True))
+            for folder in self.folders(entry):
+                result[(entry["package-ecosystem"], folder)] = pairs
         return result
 
-    @classmethod
-    def unexplained(cls, text: str) -> list[str]:
-        """List ignored dependencies that have no comment directly above them.
-
-        Args:
-            text: Contents of a dependabot.yml file.
+    def unexplained(self) -> list[str]:
+        """List ignored dependencies that have no comment.
 
         Returns:
-            Descriptions like ``pip / docutils``, one per uncommented rule.
+            Descriptions like ``uv / docutils``, one per uncommented rule.
         """
         bad: list[str] = []
-        for key, block in cls.extract(text).items():
-            for i, line in enumerate(block):
-                if "dependency-name" not in line:
-                    continue
-                above = block[i - 1].strip()
-                if above == "ignore:":
-                    above = block[0].strip()
-                if not above.startswith("#"):
-                    name = line.split(":", 1)[1].strip().strip("\"'")
-                    bad.append(f"{key[0]} {key[1]} {name}")
+        for (ecosystem, folder), pairs in self.ignore_rules().items():
+            bad += [
+                f"{ecosystem} {folder} {rule.get('dependency-name')}"
+                for rule, comments in pairs
+                if not comments
+            ]
         return bad
 
 
@@ -317,76 +398,117 @@ class Generator:
 
     Args:
         facts: What is known about the repository.
-        existing: Current file text, used to keep ignore rules. Optional.
+        existing: Current file text, used to keep ignore rules and folder
+            lists. Text that does not parse is ignored.
     """
 
     def __init__(self, facts: RepoFacts, existing: str = "") -> None:
         """Remember the facts and any ignore rules worth keeping."""
         self.facts = facts
-        self.ignores = IgnoreBlocks.extract(existing) if existing else {}
+        parsed = ExistingFile(existing) if existing else None
+        if parsed is None or parsed.error:
+            parsed = ExistingFile("")
+        self.ignores = parsed.ignore_rules()
         # Entries that list several folders with ``directories`` keep that list.
         self.folders: dict[str, list[str]] = {}
-        for entry in (yaml.safe_load(existing) or {}).get("updates", []):
+        for entry in parsed.entries:
             if entry.get("directories"):
-                self.folders[entry["package-ecosystem"]] = entry["directories"]
+                self.folders[entry["package-ecosystem"]] = list(entry["directories"])
+
+    def _entries(self) -> list[tuple[str, list[str]]]:
+        """Work out each entry as an ecosystem and its folders.
+
+        Returns:
+            Pairs of ecosystem and folders. A preserved ``directories`` list is
+            merged with the folders found, so each folder appears once.
+        """
+        result: list[tuple[str, list[str]]] = []
+        for update in self.facts.updates():
+            merged = update.ecosystem in self.folders
+            existing = next((e for e in result if e[0] == update.ecosystem), None)
+            if merged and existing:
+                if update.directory not in existing[1]:
+                    existing[1].append(update.directory)
+            elif merged:
+                result.append((update.ecosystem, [*self.folders[update.ecosystem]]))
+                if update.directory not in result[-1][1]:
+                    result[-1][1].append(update.directory)
+            else:
+                result.append((update.ecosystem, [update.directory]))
+        return [(e, sorted(d, key=lambda x: (x != "/", x))) for e, d in result]
 
     def render(self) -> str:
         """Build the full file text.
 
         Returns:
-            YAML text, or an empty string when there is nothing to update.
+            YAML text, or an empty string when nothing should be updated
+            (an exempt repository, or one with no manifests).
         """
-        updates = self.facts.updates()
-        if not updates:
+        if self.facts.name in EXEMPT:
+            return ""
+        entries = self._entries()
+        if not entries:
             return ""
         head = (
-            "# Dependabot settings. The standard is documented in AGENTS.md\n"
-            "# in palewire/python-open-source-template.\n\n"
+            "# Dependabot settings. The standard is documented in AGENTS.md of\n"
+            "# palewire/python-open-source-template (see issue #358).\n\n"
             "version: 2\nupdates:\n"
         )
-        return head + "\n".join(self._entry(u) for u in updates)
+        return head + "\n".join(self._entry(e, d) for e, d in entries)
 
-    def _entry(self, update: Update) -> str:
+    def _entry(self, ecosystem: str, folders: list[str]) -> str:
         """Build one update entry.
 
         Args:
-            update: The ecosystem and folder.
+            ecosystem: Dependabot package ecosystem.
+            folders: The folders it covers.
 
         Returns:
             YAML text for the entry, ending in a newline.
         """
         f = self.facts
-        lines = [
-            f'  - package-ecosystem: "{update.ecosystem}"',
-            f'    directory: "{update.directory}"',
-            "    schedule:",
-            f'      interval: "{f.interval}"',
-        ]
+        lines = [f'  - package-ecosystem: "{ecosystem}"']
+        if len(folders) == 1:
+            lines.append(f'    directory: "{folders[0]}"')
+        else:
+            lines += ["    directories:", *[f'      - "{d}"' for d in folders]]
+        if f.frozen:
+            lines += [
+                "    # Frozen: this project is deliberately pinned. Security alerts only.",
+                "    open-pull-requests-limit: 0",
+            ]
+        lines += ["    schedule:", f'      interval: "{f.interval}"']
         if f.interval == "weekly":
             lines.append('      day: "monday"')
         lines += ['      time: "06:00"', '      timezone: "Etc/UTC"']
-        if f.frozen:
-            lines.insert(
-                2,
-                "    # Frozen: this project is deliberately pinned. Security alerts only.",
-            )
-            lines.insert(3, "    open-pull-requests-limit: 0")
         lines += [
             "    # Wait a week before taking a new release. Security fixes do not wait.",
             "    cooldown:",
             "      default-days: 7",
             "    # Major updates are left out, so each gets its own pull request.",
             "    groups:",
-            f"      {update.group}:",
+            f"      {Update(ecosystem, folders[0]).group}:",
             '        patterns: ["*"]',
             '        update-types: ["minor", "patch"]',
         ]
-        folders = self.folders.get(update.ecosystem)
-        if folders and update.directory == "/":
-            lines[1:2] = ["    directories:", *[f'      - "{d}"' for d in folders]]
-        block = self.ignores.get((update.ecosystem, update.directory))
-        if block:
-            lines += block
+        rules = next(
+            (
+                self.ignores[(ecosystem, d)]
+                for d in folders
+                if (ecosystem, d) in self.ignores
+            ),
+            None,
+        )
+        if rules:
+            lines.append("    ignore:")
+            for rule, comments in rules:
+                lines += [f"      # {c}" for c in comments]
+                items = [("dependency-name", rule.get("dependency-name"))]
+                items += [(k, v) for k, v in rule.items() if k != "dependency-name"]
+                for n, (key, value) in enumerate(items):
+                    lines.append(
+                        f"      {'- ' if n == 0 else '  '}{key}: {json.dumps(value)}"
+                    )
         return "\n".join(lines) + "\n"
 
 
@@ -408,25 +530,32 @@ class Checker:
             >>> Checker.drift(RepoFacts("x", "main", []), None)
             []
         """
-        if facts.name in EXEMPT:
-            return ["has a dependabot.yml but should not"] if actual else []
+        parsed = ExistingFile(actual) if actual is not None else None
+        if parsed is not None and parsed.error:
+            return [parsed.error]
         expected = Generator(facts, actual or "").render()
         if not expected:
-            return []
-        if actual is None:
+            if actual is None:
+                return []
+            return ["has a dependabot.yml but there is nothing to update"]
+        if parsed is None:
             return ["missing .github/dependabot.yml"]
         want = {
             (u["package-ecosystem"], d): u
             for u in yaml.safe_load(expected)["updates"]
-            for d in u.get("directories") or [u["directory"]]
+            for d in ExistingFile.folders(u)
         }
-        data = yaml.safe_load(actual) or {}
-        have: dict[tuple[str, str], dict[str, object]] = {}
-        for u in data.get("updates", []):
-            directories = u.get("directories") or [u.get("directory", "/")]
-            for d in directories:
-                have[(u["package-ecosystem"], d)] = u
-        problems = [f"missing entry {e} {d}" for (e, d) in want if (e, d) not in have]
+        problems: list[str] = []
+        if parsed.version != 2:
+            problems.append("version should be 2")
+        have: dict[tuple[str, str], dict[str, Any]] = {}
+        for u in parsed.entries:
+            for d in ExistingFile.folders(u):
+                key = (u["package-ecosystem"], d)
+                if key in have:
+                    problems.append(f"duplicate entry {key[0]} {key[1]}")
+                have[key] = u
+        problems += [f"missing entry {e} {d}" for (e, d) in want if (e, d) not in have]
         problems += [
             f"entry {e} {d} has no manifest" for (e, d) in have if (e, d) not in want
         ]
@@ -445,10 +574,7 @@ class Checker:
             if h.get("target-branch") == facts.default_branch:
                 problems.append(f"{key[0]} {key[1]}: target-branch is the default")
         if not facts.frozen:  # Frozen repositories are pinned on purpose.
-            problems += [
-                f"ignore without a comment: {x}"
-                for x in IgnoreBlocks.unexplained(actual)
-            ]
+            problems += [f"ignore without a comment: {x}" for x in parsed.unexplained()]
         return problems
 
 
@@ -512,14 +638,20 @@ class GitHub:
 
         Returns:
             File text, or None when the file does not exist.
+
+        Raises:
+            click.ClickException: When GitHub fails for any reason but a 404.
         """
-        result = run_command(
-            Path.cwd(),
-            ["gh", "api", f"repos/{OWNER}/{name}/contents/{DEPENDABOT_PATH}?ref={branch}", "-q", ".content"],
-        )  # fmt: skip
-        if result.returncode != 0:
-            return None
-        return base64.b64decode(result.stdout).decode()
+        for file_path in DEPENDABOT_PATHS:
+            result = run_command(
+                Path.cwd(),
+                ["gh", "api", f"repos/{OWNER}/{name}/contents/{file_path}?ref={branch}", "-q", ".content"],
+            )  # fmt: skip
+            if result.returncode == 0:
+                return base64.b64decode(result.stdout).decode()
+            if "404" not in result.stderr:
+                raise click.ClickException(f"{name}: {result.stderr.strip()}")
+        return None
 
 
 def local_facts(path: Path) -> RepoFacts:
@@ -530,9 +662,16 @@ def local_facts(path: Path) -> RepoFacts:
 
     Returns:
         The repository facts, with ``main`` as the default branch.
+
+    Raises:
+        click.ClickException: When the folder is not a git checkout.
     """
-    out = run_command(path, ["git", "ls-files"]).stdout
-    return RepoFacts(path.resolve().name, "main", out.splitlines())
+    result = run_command(path, ["git", "ls-files"])
+    if result.returncode != 0:
+        raise click.ClickException(
+            f"{path} is not a git checkout: {result.stderr.strip()}"
+        )
+    return RepoFacts(path.resolve().name, "main", result.stdout.splitlines())
 
 
 @click.group()
