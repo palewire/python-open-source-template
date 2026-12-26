@@ -287,3 +287,30 @@ Working rules:
   with `%pip install` or `!pip install` inside a cell.
 - Load data and credentials from paths and environment variables. Never
   hard-code API keys or tokens in a cell, and never print them in output.
+
+## Dependabot standard
+
+Every palewire repository follows the same `.github/dependabot.yml` rules:
+
+- One update entry for each package ecosystem the repository really uses,
+  including manifests in subfolders. Use `uv` where `uv.lock` exists and `pip`
+  for `Pipfile`, requirements files or `setup.py`. Add `npm` (pnpm too),
+  `github-actions`, `docker` and others as needed.
+- Schedule: weekly (Monday 06:00 UTC) if the repository has
+  `.github/workflows/dependabot-automerge.yaml`, otherwise monthly.
+- `cooldown` of 7 days.
+- One group per ecosystem with `patterns: ["*"]` and `update-types: [minor, patch]`.
+  Major updates are not grouped, so each gets its own pull request.
+- An `ignore` rule needs a YAML comment that says why. Drop it when the reason is gone.
+- Frozen repositories (CAL-ACCESS and California Civic Data) get security
+  alerts only: `open-pull-requests-limit: 0` on every entry. Their existing
+  ignores stay, because those projects are deliberately pinned.
+- Notes-only or data-only repositories with no dependencies get no file.
+- Leave out `target-branch` when it is the default branch.
+
+`scripts/dependabot_standard.py` writes the expected file and reports drift:
+
+```sh
+uv run python -m scripts.dependabot_standard generate REPO   # print the expected file
+uv run python -m scripts.dependabot_standard check           # all repos, exit 1 on drift
+```
