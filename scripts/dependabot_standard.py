@@ -282,18 +282,25 @@ class IgnoreBlocks:
 
     @classmethod
     def unexplained(cls, text: str) -> list[str]:
-        """List ignore blocks that have no comment above them.
+        """List ignored dependencies that have no comment directly above them.
 
         Args:
             text: Contents of a dependabot.yml file.
 
         Returns:
-            Descriptions like ``pip /docs``, one per uncommented block.
+            Descriptions like ``pip / docutils``, one per uncommented rule.
         """
         bad: list[str] = []
         for key, block in cls.extract(text).items():
-            if not block[0].strip().startswith("#"):
-                bad.append(f"{key[0]} {key[1]}")
+            for i, line in enumerate(block):
+                if "dependency-name" not in line:
+                    continue
+                above = block[i - 1].strip()
+                if above == "ignore:":
+                    above = block[0].strip()
+                if not above.startswith("#"):
+                    name = line.split(":", 1)[1].strip().strip("\"'")
+                    bad.append(f"{key[0]} {key[1]} {name}")
         return bad
 
 
@@ -420,9 +427,11 @@ class Checker:
                 )
             if h.get("target-branch") == facts.default_branch:
                 problems.append(f"{key[0]} {key[1]}: target-branch is the default")
-        problems += [
-            f"ignore without a comment: {x}" for x in IgnoreBlocks.unexplained(actual)
-        ]
+        if not facts.frozen:  # Frozen repositories are pinned on purpose.
+            problems += [
+                f"ignore without a comment: {x}"
+                for x in IgnoreBlocks.unexplained(actual)
+            ]
         return problems
 
 

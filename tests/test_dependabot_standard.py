@@ -67,7 +67,7 @@ def test_ignore_block_is_kept() -> None:
 def test_unexplained_ignore_is_reported() -> None:
     facts = RepoFacts("x", "main", ["uv.lock"])
     text = Generator(facts).render() + '    ignore:\n      - dependency-name: "foo"\n'
-    assert IgnoreBlocks.unexplained(text) == ["uv /"]
+    assert IgnoreBlocks.unexplained(text) == ["uv / foo"]
     assert any("ignore without a comment" in p for p in Checker.drift(facts, text))
 
 
