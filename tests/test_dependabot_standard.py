@@ -83,18 +83,6 @@ def test_exempt_repo_wants_no_file() -> None:
     assert Checker.drift(RepoFacts("kip", "main", []), "version: 2") != []
 
 
-def test_directories_list_is_kept() -> None:
-    facts = RepoFacts("x", "main", [".github/workflows/a.yml"])
-    existing = (
-        "version: 2\nupdates:\n"
-        '  - package-ecosystem: "github-actions"\n'
-        '    directories:\n      - "/"\n      - "/system"\n'
-    )
-    text = Generator(facts, existing).render()
-    assert '      - "/system"' in text
-    assert Checker.drift(facts, text) == []
-
-
 UV = RepoFacts("x", "main", ["uv.lock"])
 
 
@@ -120,8 +108,43 @@ def test_ignore_kept_for_every_listed_folder() -> None:
         '    ignore:\n      # Because.\n      - dependency-name: "foo"\n'
     )
     out = Generator(facts, text).render()
-    assert out.count("package-ecosystem") == 1
-    assert "# Because." in out
+    assert out.count("# Because.") == 2
+    assert Checker.drift(facts, out) == []
+
+
+def test_inline_comment_explains_a_rule() -> None:
+    text = (
+        "version: 2\nupdates:\n"
+        '  - package-ecosystem: "uv"\n    directory: "/"\n'
+        "    ignore:\n"
+        "      - dependency-name: foo # Pinned for API compatibility\n"
+    )
+    assert ExistingFile(text).unexplained() == []
+    assert "Pinned for API compatibility" in Generator(UV, text).render()
+
+
+def test_non_default_target_branch_is_kept() -> None:
+    text = (
+        "version: 2\nupdates:\n"
+        '  - package-ecosystem: "uv"\n    directory: "/"\n    target-branch: stable\n'
+    )
+    assert 'target-branch: "stable"' in Generator(UV, text).render()
+    main = text.replace("stable", "main")
+    assert "target-branch" not in Generator(UV, main).render()
+
+
+def test_removed_folder_is_flagged() -> None:
+    facts = RepoFacts("x", "main", ["web/package.json"])
+    text = (
+        "version: 2\nupdates:\n"
+        '  - package-ecosystem: "npm"\n    directories: ["/web", "/removed"]\n'
+    )
+    assert "entry npm /removed has no manifest" in Checker.drift(facts, text)
+
+
+def test_composite_action_folder_is_found() -> None:
+    facts = RepoFacts("x", "main", ["system/action.yml"])
+    assert Update("github-actions", "/system") in facts.updates()
 
 
 def test_exempt_repo_generates_nothing() -> None:
@@ -142,14 +165,3 @@ def test_existing_file_with_nothing_to_update_is_drift() -> None:
 def test_version_is_required() -> None:
     text = Generator(UV).render().replace("version: 2", "version: 1")
     assert "version should be 2" in Checker.drift(UV, text)
-
-
-def test_overlapping_folders_are_merged() -> None:
-    facts = RepoFacts("x", "main", ["package.json", "web/package.json"])
-    text = (
-        "version: 2\nupdates:\n"
-        '  - package-ecosystem: "npm"\n    directories: ["/", "/web"]\n'
-    )
-    out = Generator(facts, text).render()
-    assert out.count("package-ecosystem") == 1
-    assert Checker.drift(facts, out) == []

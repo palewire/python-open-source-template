@@ -209,6 +209,8 @@ class RepoFacts:
             The update entries for that folder.
         """
         out: set[Update] = set()
+        if names & {"action.yml", "action.yaml"}:
+            out.add(Update("github-actions", folder))
         if "uv.lock" in names:
             out.add(Update("uv", folder))
         elif names & set(PYTHON_PIP_FILES) or any(
@@ -349,7 +351,8 @@ class ExistingFile:
             elif stripped.startswith("#"):
                 pending.append(stripped.lstrip("# "))
             elif seen and "dependency-name" in stripped:
-                found.append(pending)
+                inline = re.search(r"\s#\s*(.*)$", stripped)
+                found.append([*pending, inline.group(1)] if inline else pending)
                 pending = []
             elif not seen:
                 pending = []
@@ -409,33 +412,13 @@ class Generator:
         if parsed is None or parsed.error:
             parsed = ExistingFile("")
         self.ignores = parsed.ignore_rules()
-        # Entries that list several folders with ``directories`` keep that list.
-        self.folders: dict[str, list[str]] = {}
+        # A target branch other than the default is a deliberate choice.
+        self.targets: dict[tuple[str, str], str] = {}
         for entry in parsed.entries:
-            if entry.get("directories"):
-                self.folders[entry["package-ecosystem"]] = list(entry["directories"])
-
-    def _entries(self) -> list[tuple[str, list[str]]]:
-        """Work out each entry as an ecosystem and its folders.
-
-        Returns:
-            Pairs of ecosystem and folders. A preserved ``directories`` list is
-            merged with the folders found, so each folder appears once.
-        """
-        result: list[tuple[str, list[str]]] = []
-        for update in self.facts.updates():
-            merged = update.ecosystem in self.folders
-            existing = next((e for e in result if e[0] == update.ecosystem), None)
-            if merged and existing:
-                if update.directory not in existing[1]:
-                    existing[1].append(update.directory)
-            elif merged:
-                result.append((update.ecosystem, [*self.folders[update.ecosystem]]))
-                if update.directory not in result[-1][1]:
-                    result[-1][1].append(update.directory)
-            else:
-                result.append((update.ecosystem, [update.directory]))
-        return [(e, sorted(d, key=lambda x: (x != "/", x))) for e, d in result]
+            target = entry.get("target-branch")
+            if target and target != facts.default_branch:
+                for folder in ExistingFile.folders(entry):
+                    self.targets[(entry["package-ecosystem"], folder)] = target
 
     def render(self) -> str:
         """Build the full file text.
@@ -446,7 +429,7 @@ class Generator:
         """
         if self.facts.name in EXEMPT:
             return ""
-        entries = self._entries()
+        entries = self.facts.updates()
         if not entries:
             return ""
         head = (
@@ -454,24 +437,26 @@ class Generator:
             "# palewire/python-open-source-template (see issue #358).\n\n"
             "version: 2\nupdates:\n"
         )
-        return head + "\n".join(self._entry(e, d) for e, d in entries)
+        return head + "\n".join(self._entry(u.ecosystem, u.directory) for u in entries)
 
-    def _entry(self, ecosystem: str, folders: list[str]) -> str:
+    def _entry(self, ecosystem: str, folder: str) -> str:
         """Build one update entry.
 
         Args:
             ecosystem: Dependabot package ecosystem.
-            folders: The folders it covers.
+            folder: The folder it covers.
 
         Returns:
             YAML text for the entry, ending in a newline.
         """
         f = self.facts
-        lines = [f'  - package-ecosystem: "{ecosystem}"']
-        if len(folders) == 1:
-            lines.append(f'    directory: "{folders[0]}"')
-        else:
-            lines += ["    directories:", *[f'      - "{d}"' for d in folders]]
+        lines = [
+            f'  - package-ecosystem: "{ecosystem}"',
+            f'    directory: "{folder}"',
+        ]
+        target = self.targets.get((ecosystem, folder))
+        if target:
+            lines.append(f"    target-branch: {json.dumps(target)}")
         if f.frozen:
             lines += [
                 "    # Frozen: this project is deliberately pinned. Security alerts only.",
@@ -487,18 +472,11 @@ class Generator:
             "      default-days: 7",
             "    # Major updates are left out, so each gets its own pull request.",
             "    groups:",
-            f"      {Update(ecosystem, folders[0]).group}:",
+            f"      {Update(ecosystem, folder).group}:",
             '        patterns: ["*"]',
             '        update-types: ["minor", "patch"]',
         ]
-        rules = next(
-            (
-                self.ignores[(ecosystem, d)]
-                for d in folders
-                if (ecosystem, d) in self.ignores
-            ),
-            None,
-        )
+        rules = self.ignores.get((ecosystem, folder))
         if rules:
             lines.append("    ignore:")
             for rule, comments in rules:
@@ -613,6 +591,17 @@ class GitHub:
             (r["name"], r["defaultBranchRef"]["name"]) for r in json.loads(out)
         )
 
+    def default_branch(self, name: str) -> str:
+        """Look up a repository's default branch.
+
+        Args:
+            name: Repository name.
+
+        Returns:
+            The default branch name.
+        """
+        return self._gh("api", f"repos/{OWNER}/{name}", "-q", ".default_branch").strip()
+
     def facts(self, name: str, branch: str) -> RepoFacts:
         """Read the file list of one repository.
 
@@ -689,7 +678,7 @@ def cli() -> None:
 @click.option(
     "--branch", default="main", show_default=True, help="Default branch, for NAME."
 )
-def generate(name: str | None, path: Path | None, branch: str) -> None:
+def generate(name: str | None, path: Path | None, branch: str | None) -> None:
     """Print the expected dependabot.yml for NAME or a local checkout.
 
     Raises:
@@ -698,12 +687,10 @@ def generate(name: str | None, path: Path | None, branch: str) -> None:
     gh = GitHub()
     if path:
         facts = local_facts(path)
-        existing = (
-            (path / DEPENDABOT_PATH).read_text()
-            if (path / DEPENDABOT_PATH).exists()
-            else ""
-        )
+        found = next((path / p for p in DEPENDABOT_PATHS if (path / p).exists()), None)
+        existing = found.read_text() if found else ""
     elif name:
+        branch = branch or gh.default_branch(name)
         facts = gh.facts(name, branch)
         existing = gh.dependabot(name, branch) or ""
     else:
