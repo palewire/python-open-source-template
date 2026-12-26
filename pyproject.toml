@@ -36,10 +36,12 @@ dev = [
     "click",
     "deptry",
     "pre-commit",
+    "pyyaml>=6.0.3",
     "ruff",
     "setuptools-scm",
     "twine",
     "ty",
+    "types-pyyaml>=6.0.12.20261226",
     "vulture",
     "zizmor",
 ]
@@ -223,4 +225,4 @@ unused-ignore-comment = "error"
 
 [tool.deptry.per_rule_ignores]
 # The scripts/ helpers run only in development, so a dev dependency is enough.
-DEP004 = ["click"]
+DEP004 = ["click", "yaml"]

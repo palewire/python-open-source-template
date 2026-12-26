@@ -3212,6 +3212,15 @@ wheels = [
 ]
 
 [[package]]
+name = "types-pyyaml"
+version = "6.0.12.20261226"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/c7/6e1cda39a53d77b01199ff9d452847e16fe97783fa7ed6ab123803e482ff/types_pyyaml-6.0.12.20261226.tar.gz", hash = "sha256:bc72ae110960900c6538e9c1e734d8a79f322479984ed85a1dbd4e0198da20b1", size = 19596, upload-time = "2026-12-26T07:55:49.888Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/8c/26e67abaa05f50c0c69504cbc78450a9d0ac9421959c62bd2c2fcf206f5f/types_pyyaml-6.0.12.20261226-py3-none-any.whl", hash = "sha256:2d7464f60c2ebd63502e8498f3d5dd04c5eb36b22bf2610855ca9a73ed5809c3", size = 21583, upload-time = "2026-12-26T07:55:49.089Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3648,10 +3657,12 @@ dev = [
     { name = "click" },
     { name = "deptry" },
     { name = "pre-commit" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "setuptools-scm" },
     { name = "twine" },
     { name = "ty" },
+    { name = "types-pyyaml" },
     { name = "vulture" },
     { name = "zizmor" },
 ]
@@ -3703,10 +3714,12 @@ dev = [
     { name = "click" },
     { name = "deptry" },
     { name = "pre-commit" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff" },
     { name = "setuptools-scm" },
     { name = "twine" },
     { name = "ty" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20261226" },
     { name = "vulture" },
     { name = "zizmor" },
 ]
