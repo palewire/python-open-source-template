@@ -1,5 +1,5 @@
-# Dependabot settings. The standard is documented in AGENTS.md
-# in palewire/python-open-source-template.
+# Dependabot settings. The standard is documented in AGENTS.md of
+# palewire/python-open-source-template (see issue #358).
 
 version: 2
 updates:
@@ -37,6 +37,38 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Etc/UTC"
+    # Wait a week before taking a new release. Security fixes do not wait.
+    cooldown:
+      default-days: 7
+    # Major updates are left out, so each gets its own pull request.
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/actions/copilot-reviewed"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Etc/UTC"
+    # Wait a week before taking a new release. Security fixes do not wait.
+    cooldown:
+      default-days: 7
+    # Major updates are left out, so each gets its own pull request.
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/actions/dependabot-automerge"
     schedule:
       interval: "weekly"
       day: "monday"
