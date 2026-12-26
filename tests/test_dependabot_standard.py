@@ -81,3 +81,15 @@ def test_drift_reports_wrong_schedule_and_missing_file() -> None:
 def test_exempt_repo_wants_no_file() -> None:
     assert Checker.drift(RepoFacts("kip", "main", ["uv.lock"]), None) == []
     assert Checker.drift(RepoFacts("kip", "main", []), "version: 2") != []
+
+
+def test_directories_list_is_kept() -> None:
+    facts = RepoFacts("x", "main", [".github/workflows/a.yml"])
+    existing = (
+        "version: 2\nupdates:\n"
+        '  - package-ecosystem: "github-actions"\n'
+        '    directories:\n      - "/"\n      - "/system"\n'
+    )
+    text = Generator(facts, existing).render()
+    assert '      - "/system"' in text
+    assert Checker.drift(facts, text) == []

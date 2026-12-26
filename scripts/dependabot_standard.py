@@ -57,7 +57,15 @@ FROZEN_PATTERNS = (
 )
 
 #: Folders whose contents are never real project manifests.
-SKIPPED_PARTS = frozenset({"node_modules", ".venv", "venv", "site-packages", ".git"})
+SKIPPED_PARTS = frozenset({
+    "node_modules",
+    ".venv",
+    "venv",
+    "site-packages",
+    ".git",
+    "fixture",
+    "fixtures",
+})
 
 PYTHON_PIP_FILES = (
     "Pipfile",
@@ -316,6 +324,11 @@ class Generator:
         """Remember the facts and any ignore rules worth keeping."""
         self.facts = facts
         self.ignores = IgnoreBlocks.extract(existing) if existing else {}
+        # Entries that list several folders with ``directories`` keep that list.
+        self.folders: dict[str, list[str]] = {}
+        for entry in (yaml.safe_load(existing) or {}).get("updates", []):
+            if entry.get("directories"):
+                self.folders[entry["package-ecosystem"]] = entry["directories"]
 
     def render(self) -> str:
         """Build the full file text.
@@ -368,6 +381,9 @@ class Generator:
             '        patterns: ["*"]',
             '        update-types: ["minor", "patch"]',
         ]
+        folders = self.folders.get(update.ecosystem)
+        if folders and update.directory == "/":
+            lines[1:2] = ["    directories:", *[f'      - "{d}"' for d in folders]]
         block = self.ignores.get((update.ecosystem, update.directory))
         if block:
             lines += block
@@ -400,8 +416,9 @@ class Checker:
         if actual is None:
             return ["missing .github/dependabot.yml"]
         want = {
-            (u["package-ecosystem"], u["directory"]): u
+            (u["package-ecosystem"], d): u
             for u in yaml.safe_load(expected)["updates"]
+            for d in u.get("directories") or [u["directory"]]
         }
         data = yaml.safe_load(actual) or {}
         have: dict[tuple[str, str], dict[str, object]] = {}
