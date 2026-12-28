@@ -193,3 +193,24 @@ def test_missing_standard_ignore_is_drift() -> None:
 def test_frozen_repo_gets_no_standard_ignores() -> None:
     facts = RepoFacts("django-calaccess-x", "main", ["Pipfile"])
     assert "docutils" not in Generator(facts).render()
+
+
+def test_narrower_own_rule_does_not_replace_the_standard_one() -> None:
+    facts = RepoFacts("x", "main", ["uv.lock"])
+    existing = without_ignores(facts) + (
+        "    ignore:\n      # Because.\n"
+        '      - dependency-name: "docutils"\n'
+        '        versions: [">=0.22, <0.23"]\n'
+    )
+    out = Generator(facts, existing).render()
+    assert out.count('dependency-name: "docutils"') == 2
+    assert any("docutils" in p for p in Checker.drift(facts, existing))
+    assert Checker.drift(facts, out) == []
+
+
+def test_blanket_own_rule_replaces_the_standard_one() -> None:
+    facts = RepoFacts("x", "main", ["uv.lock"])
+    existing = without_ignores(facts) + (
+        '    ignore:\n      # Because.\n      - dependency-name: "docutils"\n'
+    )
+    assert Generator(facts, existing).render().count('"docutils"') == 1

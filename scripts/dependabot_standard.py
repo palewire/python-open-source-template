@@ -461,7 +461,9 @@ class Generator:
     ) -> list[tuple[dict[str, Any], list[str]]]:
         """List the standard ignore rules an entry does not have yet.
 
-        A repository's own rule for the same package wins. Frozen repositories
+        A repository's own rule replaces a standard one only when it covers the
+        same versions: it blocks every version of the package, or it lists the
+        standard range. Otherwise both rules are written. Frozen repositories
         get none, so their security updates are never held back.
 
         Args:
@@ -478,14 +480,23 @@ class Generator:
         """
         if self.facts.frozen or ecosystem not in PYTHON_ECOSYSTEMS:
             return []
-        own = {
-            rule.get("dependency-name")
-            for rule, _ in self.ignores.get((ecosystem, folder)) or []
-        }
+        own = [rule for rule, _ in self.ignores.get((ecosystem, folder)) or []]
+
+        def covered(name: str, versions: str) -> bool:
+            """Say whether an existing rule already blocks the standard range."""
+            return any(
+                rule.get("dependency-name") == name
+                and (
+                    versions in (rule.get("versions") or [])
+                    or not (rule.get("versions") or rule.get("update-types"))
+                )
+                for rule in own
+            )
+
         return [
             ({"dependency-name": name, "versions": [versions]}, [reason])
             for name, versions, reason in STANDARD_IGNORES
-            if name not in own
+            if not covered(name, versions)
         ]
 
     def _entry(self, ecosystem: str, folder: str) -> str:
