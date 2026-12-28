@@ -52,21 +52,28 @@ def test_generated_file_has_no_drift() -> None:
     assert Checker.drift(facts, Generator(facts).render()) == []
 
 
+def without_ignores(facts: RepoFacts) -> str:
+    """Render a file and cut off the standard ignore block."""
+    out = Generator(facts).render()
+    return out[: out.index("    ignore:")]
+
+
 def test_ignore_block_is_kept() -> None:
     facts = RepoFacts("x", "main", ["uv.lock"])
-    existing = Generator(facts).render() + (
+    existing = without_ignores(facts) + (
         "    # Pinned: version 2 drops Python 3.12.\n"
         "    ignore:\n"
         '      - dependency-name: "foo"\n'
         '        versions: [">=2"]\n'
     )
     assert "# Pinned" in Generator(facts, existing).render()
-    assert Checker.drift(facts, existing) == []
+    out = Generator(facts, existing).render()
+    assert Checker.drift(facts, out) == []
 
 
 def test_unexplained_ignore_is_reported() -> None:
     facts = RepoFacts("x", "main", ["uv.lock"])
-    text = Generator(facts).render() + '    ignore:\n      - dependency-name: "foo"\n'
+    text = without_ignores(facts) + '    ignore:\n      - dependency-name: "foo"\n'
     assert ExistingFile(text).unexplained() == ["uv / foo"]
     assert any("ignore without a comment" in p for p in Checker.drift(facts, text))
 
@@ -165,3 +172,45 @@ def test_existing_file_with_nothing_to_update_is_drift() -> None:
 def test_version_is_required() -> None:
     text = Generator(UV).render().replace("version: 2", "version: 1")
     assert "version should be 2" in Checker.drift(UV, text)
+
+
+def test_python_entries_get_the_standard_ignores() -> None:
+    facts = RepoFacts("x", "main", ["uv.lock", "package.json"])
+    out = Generator(facts).render()
+    assert out.count('dependency-name: "docutils"') == 1
+    assert out.count('dependency-name: "soupsieve"') == 1
+    assert Checker.drift(facts, out) == []
+
+
+def test_missing_standard_ignore_is_drift() -> None:
+    facts = RepoFacts("x", "main", ["uv.lock"])
+    out = Generator(facts).render()
+    assert Checker.drift(facts, out) == []
+    old = without_ignores(facts)
+    assert any("docutils" in p for p in Checker.drift(facts, old))
+
+
+def test_frozen_repo_gets_no_standard_ignores() -> None:
+    facts = RepoFacts("django-calaccess-x", "main", ["Pipfile"])
+    assert "docutils" not in Generator(facts).render()
+
+
+def test_narrower_own_rule_does_not_replace_the_standard_one() -> None:
+    facts = RepoFacts("x", "main", ["uv.lock"])
+    existing = without_ignores(facts) + (
+        "    ignore:\n      # Because.\n"
+        '      - dependency-name: "docutils"\n'
+        '        versions: [">=0.22, <0.23"]\n'
+    )
+    out = Generator(facts, existing).render()
+    assert out.count('dependency-name: "docutils"') == 2
+    assert any("docutils" in p for p in Checker.drift(facts, existing))
+    assert Checker.drift(facts, out) == []
+
+
+def test_blanket_own_rule_replaces_the_standard_one() -> None:
+    facts = RepoFacts("x", "main", ["uv.lock"])
+    existing = without_ignores(facts) + (
+        '    ignore:\n      # Because.\n      - dependency-name: "docutils"\n'
+    )
+    assert Generator(facts, existing).render().count('"docutils"') == 1
