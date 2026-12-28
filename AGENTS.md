@@ -301,9 +301,6 @@ Every palewire repository follows the same `.github/dependabot.yml` rules:
 - `cooldown` of 7 days.
 - One group per ecosystem with `patterns: ["*"]` and `update-types: [minor, patch]`.
   Major updates are not grouped, so each gets its own pull request.
-- Every `uv` and `pip` entry ignores `docutils` 0.23 and `soupsieve` 4, which
-  make the lock file pull in very old packages. These also hold back security
-  updates for those versions, so remove them once the problem is gone.
 - An `ignore` rule needs a YAML comment that says why. Drop it when the reason is gone.
 - Frozen repositories (CAL-ACCESS and California Civic Data) get security
   alerts only: `open-pull-requests-limit: 0` on every entry. Their existing
