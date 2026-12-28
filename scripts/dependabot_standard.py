@@ -483,7 +483,18 @@ class Generator:
         own = [rule for rule, _ in self.ignores.get((ecosystem, folder)) or []]
 
         def covered(name: str, versions: str) -> bool:
-            """Say whether an existing rule already blocks the standard range."""
+            """Say whether an existing rule already blocks the standard range.
+
+            Args:
+                name: Package the standard rule is for.
+                versions: Range the standard rule blocks.
+
+            Returns:
+                True when one of the repository's own rules blocks that range.
+
+            Examples:
+                >>> covered("docutils", ">=0.23, <0.24")  # doctest: +SKIP
+            """
             return any(
                 rule.get("dependency-name") == name
                 and (
