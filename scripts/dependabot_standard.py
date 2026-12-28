@@ -71,6 +71,23 @@ SKIPPED_PARTS = frozenset({
     "fixtures",
 })
 
+#: Versions every Python entry skips, with the reason written into the file.
+#: These releases make the lock file pull in very old packages (Sphinx 0.13 to
+#: 5.2, beautifulsoup4 4.6) for some Python versions. Approved 2026-12-28.
+STANDARD_IGNORES = (
+    (
+        "docutils",
+        ">=0.23, <0.24",
+        "docutils 0.23 makes the lock file pull in a very old Sphinx.",
+    ),
+    (
+        "soupsieve",
+        ">=4, <5",
+        "soupsieve 4 makes the lock file pull in a very old beautifulsoup4.",
+    ),
+)
+PYTHON_ECOSYSTEMS = ("uv", "pip")
+
 PYTHON_PIP_FILES = (
     "Pipfile",
     "Pipfile.lock",
@@ -439,6 +456,38 @@ class Generator:
         )
         return head + "\n".join(self._entry(u.ecosystem, u.directory) for u in entries)
 
+    def missing_standard_rules(
+        self, ecosystem: str, folder: str
+    ) -> list[tuple[dict[str, Any], list[str]]]:
+        """List the standard ignore rules an entry does not have yet.
+
+        A repository's own rule for the same package wins. Frozen repositories
+        get none, so their security updates are never held back.
+
+        Args:
+            ecosystem: Dependabot package ecosystem.
+            folder: The folder it covers.
+
+        Returns:
+            Pairs of rule and comment lines, in the same shape as existing rules.
+
+        Examples:
+            >>> facts = RepoFacts("x", "main", ["uv.lock"])
+            >>> len(Generator(facts).missing_standard_rules("uv", "/"))
+            2
+        """
+        if self.facts.frozen or ecosystem not in PYTHON_ECOSYSTEMS:
+            return []
+        own = {
+            rule.get("dependency-name")
+            for rule, _ in self.ignores.get((ecosystem, folder)) or []
+        }
+        return [
+            ({"dependency-name": name, "versions": [versions]}, [reason])
+            for name, versions, reason in STANDARD_IGNORES
+            if name not in own
+        ]
+
     def _entry(self, ecosystem: str, folder: str) -> str:
         """Build one update entry.
 
@@ -476,7 +525,8 @@ class Generator:
             '        patterns: ["*"]',
             '        update-types: ["minor", "patch"]',
         ]
-        rules = self.ignores.get((ecosystem, folder))
+        rules = list(self.ignores.get((ecosystem, folder)) or [])
+        rules += self.missing_standard_rules(ecosystem, folder)
         if rules:
             lines.append("    ignore:")
             for rule, comments in rules:
@@ -551,6 +601,14 @@ class Checker:
                 )
             if h.get("target-branch") == facts.default_branch:
                 problems.append(f"{key[0]} {key[1]}: target-branch is the default")
+        generator = Generator(facts, actual or "")
+        for ecosystem, folder in want:
+            if (ecosystem, folder) in have:
+                problems += [
+                    f"{ecosystem} {folder}: missing the standard ignore rule for "
+                    f"{rule['dependency-name']}"
+                    for rule, _ in generator.missing_standard_rules(ecosystem, folder)
+                ]
         if not facts.frozen:  # Frozen repositories are pinned on purpose.
             problems += [f"ignore without a comment: {x}" for x in parsed.unexplained()]
         return problems
