@@ -64,6 +64,11 @@ site on pushes and pull requests, checks links weekly, and deploys only its
 reviewed build artifact. To publish, follow "Publishing the documentation" in
 `TEMPLATE_SETUP.md`. Keep `README.md` short and link it to the site.
 
+The address `https://palewi.re/docs/<name>/` comes from a list in
+`palewire/palewi.re`, not from clicking in Cloudflare. After the first publish,
+run `make docs-route` to open the pull request that adds the site, and ask before
+merging it, since merging deploys. Never add or edit the route by hand.
+
 When instantiating the template, replace the distribution placeholder in
 `docs/conf.py`, set `html_baseurl` to the production documentation URL, and
 turn on the starter API reference in `docs/api.md`.

@@ -17,7 +17,7 @@ ENV_FILE_ESCAPED := $(subst $(SPACE),\$(SPACE),$(ENV_FILE))
 RUN = $(if $(UV_PYTHON),UV_PYTHON=$(UV_PYTHON)) $(UV) run $(if $(wildcard $(ENV_FILE_ESCAPED)),,--no-env-file)
 RUN_DOCS = $(RUN) --group docs
 
-.PHONY: all help bootstrap prune-worktrees run install install-all install-dev install-test install-test-extras install-docs notebooks check verify diff-check lint format-check format fix type-check dependency-check workflow-check action-check manifest-check test test-serial test-parallel coverage build package-check package-verify docs docs-check linkcheck build-docs serve-docs hooks clean suppression-check link-skills
+.PHONY: all help bootstrap prune-worktrees docs-route run install install-all install-dev install-test install-test-extras install-docs notebooks check verify diff-check lint format-check format fix type-check dependency-check workflow-check action-check manifest-check test test-serial test-parallel coverage build package-check package-verify docs docs-check linkcheck build-docs serve-docs hooks clean suppression-check link-skills
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -36,6 +36,9 @@ link-skills: ## Link .claude/skills to .github/skills so Claude Code finds the p
 
 prune-worktrees: ## List finished worktrees that are safe to remove (ARGS=--apply removes them)
 	$(PYTHON) scripts/worktree_prune.py $(ARGS)
+
+docs-route: ## Open the pull request that puts the docs live at palewi.re/docs/<name>/
+	$(PYTHON) -m scripts.register_docs_route $(ARGS)
 
 run: ## Run any command in the project environment, for example: make run ARGS="pytest -x"
 	$(RUN) $(ARGS)
