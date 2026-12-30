@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Let the Copilot review check pass a lock-file-only change on macOS, where `wc`
+  pads its count with spaces.
+- Fix a suppression inventory test that failed on Mac file systems, which treat
+  `env` and `ENV` as the same folder name.
+
 ### Removed
 
 ### Security
