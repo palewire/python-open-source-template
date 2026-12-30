@@ -35,6 +35,17 @@ if TYPE_CHECKING:
 SITE_REPO = "palewire/palewi.re"
 SITES_FILE = "workers/reverse-proxy/sites.json"
 BUCKET_HOST = "palewire-docs.s3-website-us-east-1.amazonaws.com"
+# palewi.re requires exactly one of these labels on a pull request.
+CHANGELOG_LABELS = frozenset({
+    "feature",
+    "improvement",
+    "fix",
+    "maintenance",
+    "skip-changelog",
+    "enhancement",
+    "dependencies",
+    "github_actions",
+})
 
 
 class RouteError(Exception):
@@ -158,13 +169,13 @@ class RouteRequest:
         return [str(site) for site in sites], str(reply["sha"])
 
     def _add_to_branch(self) -> None:
-        """Create the branch and add the name to its list.
+        """Create a new branch from main and add the name to its list.
 
         Returns:
             None.
 
         Raises:
-            RouteError: GitHub refused a change.
+            RouteError: The branch is left over from before, or GitHub refused.
 
         Examples:
             >>> RouteRequest("cpi")._add_to_branch()  # doctest: +SKIP
@@ -180,13 +191,18 @@ class RouteRequest:
             "-f",
             f"sha={main}",
         ])
-        # A branch left by an earlier run is reused.
-        if created.returncode != 0 and "already exists" not in created.stderr:
+        # A leftover branch may hold other changes, which merging would deploy.
+        if "already exists" in created.stderr:
+            msg = (
+                f"The branch {self.branch} is already in {SITE_REPO} with no open "
+                "pull request. Check it, delete it, then run this again: "
+                f"gh api -X DELETE repos/{SITE_REPO}/git/refs/heads/{self.branch}"
+            )
+            raise RouteError(msg)
+        if created.returncode != 0:
             msg = f"Could not create the branch: {created.stderr.strip()}"
             raise RouteError(msg)
         sites, version = self._read_sites(self.branch)
-        if self.name in sites:
-            return
         text = json.dumps(sorted([*sites, self.name]), indent=2) + "\n"
         self._call(
             "api",
@@ -202,6 +218,46 @@ class RouteRequest:
             "-f",
             f"branch={self.branch}",
         )
+
+    def _existing_pull_request(self) -> str:
+        """Find an open pull request from this branch, and label it if needed.
+
+        Returns:
+            The pull request's address, or an empty string if there is none.
+
+        Examples:
+            >>> RouteRequest("cpi")._existing_pull_request()  # doctest: +SKIP
+            ''
+        """
+        found = json.loads(
+            self._call(
+                "pr",
+                "list",
+                "--repo",
+                SITE_REPO,
+                "--head",
+                self.branch,
+                "--base",
+                "main",
+                "--json",
+                "url,number,labels,isCrossRepository",
+            )
+        )
+        for request in found:
+            # A fork can use the same branch name.
+            if request["isCrossRepository"]:
+                continue
+            if CHANGELOG_LABELS.isdisjoint(
+                label["name"] for label in request["labels"]
+            ):
+                self._call(
+                    "api",
+                    f"repos/{SITE_REPO}/issues/{request['number']}/labels",
+                    "-f",
+                    "labels[]=maintenance",
+                )
+            return str(request["url"])
+        return ""
 
     def open(self) -> str:
         """Open the pull request, unless there is nothing to do.
@@ -219,8 +275,8 @@ class RouteRequest:
             ...
             scripts.register_docs_route.RouteError: 'Not A Name' is not a usable site name. Use lowercase letters, numbers and hyphens.
         """
-        if not re.fullmatch(r"[a-z0-9-]+", self.name):
-            msg = f"{self.name!r} is not a usable site name. Use lowercase letters, numbers and hyphens."
+        if not re.fullmatch(r"[a-z0-9_-]+", self.name):
+            msg = f"{self.name!r} is not a usable site name. Use lowercase letters, numbers, hyphens and underscores."
             raise RouteError(msg)
         sites, _ = self._read_sites("main")
         if self.name in sites:
@@ -228,32 +284,29 @@ class RouteRequest:
                 f"{self.name} already has a route: https://palewi.re/docs/{self.name}/"
             )
         if not self.published(self.name):
-            msg = f"No home page found for {self.name} in the bucket. Publish the documentation first."
+            msg = f"No home page found for {self.name} in the bucket. Publish the documentation first. A site with only nested pages needs a pull request made by hand: see TEMPLATE_SETUP.md."
             raise RouteError(msg)
-        existing = self._call(
-            "pr",
-            "list",
-            "--repo",
-            SITE_REPO,
-            "--head",
-            self.branch,
-            "--json",
-            "url",
-            "--jq",
-            ".[].url",
-        )
+        existing = self._existing_pull_request()
         if existing:
             return f"A pull request is already open: {existing}"
         self._add_to_branch()
         url = self._call(
-            "pr", "create", "--repo", SITE_REPO, "--base", "main",
-            "--head", self.branch,
-            "--title", f"Add the {self.name} documentation site",
+            "pr",
+            "create",
+            "--repo",
+            SITE_REPO,
+            "--base",
+            "main",
+            "--head",
+            self.branch,
+            "--title",
+            f"Add the {self.name} documentation site",
             "--body",
             f"Gives https://palewi.re/docs/{self.name}/ its route. Merging deploys it.",
             # palewi.re requires exactly one changelog label.
-            "--label", "maintenance",
-        )  # fmt: skip
+            "--label",
+            "maintenance",
+        )
         return f"Opened {url}. Merging it puts the site live."
 
 
@@ -294,7 +347,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", help="Site name. Defaults to the repository's name.")
     args = parser.parse_args(argv)
     try:
-        print(RouteRequest(args.name or repository_name()).open())
+        name = repository_name() if args.name is None else args.name
+        print(RouteRequest(name).open())
     except (RouteError, OSError, subprocess.TimeoutExpired) as error:
         print(f"Error: {error}")
         return 1

@@ -150,9 +150,10 @@ done. In the commands, replace `OWNER/REPO` with the repository.
 - [ ] Get the owner's approval, then merge that pull request. Merging deploys
       the route. Then open `https://palewi.re/docs/<name>/`.
 
-      The `palewi.re` checks expect a page at that address. If the site only has
-      nested pages, also name one in `CHECK_PAGES` in that repository's
-      `scripts/verify_docs_sites.py`.
+      The command and the `palewi.re` checks expect a page at that address. If
+      the site only has nested pages, make the pull request by hand instead: add
+      `<name>` to `sites.json`, and name one page in `CHECK_PAGES` in that
+      repository's `scripts/verify_docs_sites.py`.
 
 ## Context7
 
