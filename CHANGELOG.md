@@ -26,6 +26,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Node 16, and fetch the full history so the version number is right ([#364]).
 - Make the documentation `make` targets install the `docs` dependencies, and
   make `docs-check` rebuild every page ([#364]).
+- Let the Copilot review check pass a lock-file-only change on macOS, where `wc`
+  pads its count with spaces.
+- Fix a suppression inventory test that failed on Mac file systems, which treat
+  `env` and `ENV` as the same folder name.
 
 ### Removed
 

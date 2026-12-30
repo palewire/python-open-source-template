@@ -25,7 +25,7 @@ only_lock_files() {
   pull=$(gh api "repos/$REPO/pulls/$NUMBER" --jq '[.head.sha, .changed_files] | @tsv') || return 1
   IFS=$'\t' read -r head changed <<<"$pull"
   # One line per file. GitHub stops listing at 3,000 files, so count them.
-  [ -n "$files" ] && [ "$head" = "$HEAD_SHA" ] && [ "$(wc -l <<<"$files")" = "$changed" ] || return 1
+  [ -n "$files" ] && [ "$head" = "$HEAD_SHA" ] && [ "$(wc -l <<<"$files")" -eq "$changed" ] || return 1
   # A renamed file has two names on its line, and both must be lock files.
   while IFS= read -r path; do
     case ${path##*/} in
