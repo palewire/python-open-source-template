@@ -131,14 +131,16 @@ done. In the commands, replace `OWNER/REPO` with the repository.
       gh variable set DOCS_DEPLOY_ENABLED --repo OWNER/REPO --body true
       ```
 
-- [ ] In Cloudflare, open the `reverse-proxy` Worker and add the route
-      `palewi.re/docs/<name>*` in the `palewi.re` zone.
-- [ ] Publish and check the result. Then open
-      `https://palewi.re/docs/<name>/`.
+- [ ] Publish the documentation:
 
       ```sh
       gh workflow run docs.yaml --repo OWNER/REPO --ref main
       ```
+
+- [ ] Once that run succeeds, give the site its address by following the
+      [add-docs-site skill](https://github.com/palewire/palewi.re/blob/main/.github/skills/add-docs-site/SKILL.md)
+      in `palewire/palewi.re`. An agent can do this for you. Do not add the route
+      in Cloudflare by hand.
 
 ## Context7
 

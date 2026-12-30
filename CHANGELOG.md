@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Point the documentation setup at the `palewi.re` skill that adds a new site's
+  address, replacing the manual Cloudflare step.
 - Release checklist step to add a newly released package to your own package
   indexes.
 - Add project-neutral Context7 configuration, opt-in index refresh automation,
