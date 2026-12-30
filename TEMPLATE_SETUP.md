@@ -137,23 +137,10 @@ done. In the commands, replace `OWNER/REPO` with the repository.
       gh workflow run docs.yaml --repo OWNER/REPO --ref main
       ```
 
-- [ ] Once that run succeeds, ask for the site's address:
-
-      ```sh
-      make docs-route
-      ```
-
-      This opens a pull request in `palewire/palewi.re` that adds `<name>` to
-      `workers/reverse-proxy/sites.json`. Do not add the route in Cloudflare by
-      hand: the next deploy may remove it. Running the command again is safe.
-
-- [ ] Get the owner's approval, then merge that pull request. Merging deploys
-      the route. Then open `https://palewi.re/docs/<name>/`.
-
-      The command and the `palewi.re` checks expect a page at that address. If
-      the site only has nested pages, make the pull request by hand instead: add
-      `<name>` to `sites.json`, and name one page in `CHECK_PAGES` in that
-      repository's `scripts/verify_docs_sites.py`.
+- [ ] Once that run succeeds, give the site its address by following the
+      [add-docs-site skill](https://github.com/palewire/palewi.re/blob/main/.github/skills/add-docs-site/SKILL.md)
+      in `palewire/palewi.re`. An agent can do this for you. Do not add the route
+      in Cloudflare by hand.
 
 ## Context7
 
