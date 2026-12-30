@@ -73,11 +73,9 @@ Package documentation lives in this repository under `docs/`. The
 `.github/workflows/docs.yaml` workflow builds the Sphinx site on every push and
 pull request.
 
-Before publishing documentation, protect the `docs-production` environment and
-configure an AWS OIDC role with `DOCS_AWS_ROLE_ARN` and `DOCS_AWS_REGION`. Then
-set the `DOCS_DEPLOY_ENABLED` repository variable to `true`. Keep deployment in
-the same workflow so the published site always comes from the reviewed Sphinx
-source in this repository.
+Before publishing documentation, follow "Publishing the documentation" in
+`TEMPLATE_SETUP.md`. Keep deployment in the same workflow so the published site
+always comes from the reviewed Sphinx source in this repository.
 
 ## Agent Boundaries
 

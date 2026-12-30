@@ -15,6 +15,7 @@ EMPTY :=
 SPACE := $(EMPTY) $(EMPTY)
 ENV_FILE_ESCAPED := $(subst $(SPACE),\$(SPACE),$(ENV_FILE))
 RUN = $(if $(UV_PYTHON),UV_PYTHON=$(UV_PYTHON)) $(UV) run $(if $(wildcard $(ENV_FILE_ESCAPED)),,--no-env-file)
+RUN_DOCS = $(RUN) --group docs
 
 .PHONY: all help bootstrap prune-worktrees run install install-all install-dev install-test install-test-extras install-docs notebooks check verify diff-check lint format-check format fix type-check dependency-check workflow-check action-check manifest-check test test-serial test-parallel coverage build package-check package-verify docs docs-check linkcheck build-docs serve-docs hooks clean suppression-check link-skills
 
@@ -132,23 +133,23 @@ package-check: ## Build, install, and import PACKAGE in an isolated environment
 package-verify: package-check coverage ## Run package import and coverage checks
 
 docs: ## Build HTML documentation
-	$(RUN) sphinx-build -M html docs docs/_build
+	$(RUN_DOCS) sphinx-build -M html docs docs/_build
 
 docs-check: ## Build documentation and fail on warnings
-	$(RUN) sphinx-build -M html docs docs/_build -W --keep-going
+	$(RUN_DOCS) sphinx-build -M html docs docs/_build -W --keep-going -E
 
 linkcheck: ## Check documentation links and fail on warnings
-	$(RUN) sphinx-build -M linkcheck docs docs/_build -W --keep-going
+	$(RUN_DOCS) sphinx-build -M linkcheck docs docs/_build -W --keep-going
 
 build-docs: docs ## Build HTML documentation
 
 serve-docs: ## Serve documentation with live reload
-	$(RUN) sphinx-autobuild -b html docs docs/_build/html
+	$(RUN_DOCS) sphinx-autobuild -b html docs docs/_build/html
 
 hooks: ## Run all pre-commit hooks (may modify files)
 	$(RUN) pre-commit run --all-files
 
 clean: ## Remove generated files and caches
-	rm -rf build dist docs/_build .coverage htmlcov .pytest_cache .ruff_cache .ty
+	rm -rf build dist docs/_build docs/_autosummary .coverage htmlcov .pytest_cache .ruff_cache .ty
 	find . -maxdepth 1 -type d -name "*.egg-info" -prune -exec rm -rf {} +
 	find . -path ./.venv -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +

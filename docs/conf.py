@@ -15,7 +15,8 @@ copyright = f"{year}, {author}"
 language = "en"
 templates_path = ["_templates"]
 html_static_path = []
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+# Remove "api.md" once your package exists. See TEMPLATE_SETUP.md.
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "api.md"]
 pygments_style = "sphinx"
 
 extensions = [
@@ -44,13 +45,21 @@ nitpicky = True
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
 }
+# Some libraries publish no list of names that Sphinx can link to, so a type hint
+# from one of them fails the strict build. First try adding the library to
+# intersphinx_mapping. If it has no list, silence its names here.
+nitpick_ignore_regex = [
+    # ("py:.*", r"(pydantic|starlette)\..*"),
+]
 
 linkcheck_timeout = 10
 linkcheck_retries = 2
+# The starter links point nowhere until you fill them in. Delete this after.
+linkcheck_ignore = [r".*your-(org|package-name).*"]
 
 html_theme = "palewire"
 # Set this after choosing the production documentation URL. The Palewire extension
 # derives the theme canonical URL from html_baseurl.
 # html_baseurl = "https://docs.example.com/"
 palewire_layout = "wide"
-palewire_navigation = "sidebar"
+palewire_navigation = "minimal"

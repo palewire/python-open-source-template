@@ -11,13 +11,134 @@ Complete this checklist before the first release.
 
 ## Documentation
 
-- [ ] Replace the distribution placeholder and set `html_baseurl` to the
-      production documentation URL in `docs/conf.py`. The `palewire` extension
-      derives the canonical theme URL from it and provides the `wide` layout and
-      `sidebar` navigation presets, which you can adjust for the project.
-- [ ] Add an autosummary-based API reference for public modules.
-- [ ] Configure S3 deployment through the protected `docs-production`
-      environment, AWS OIDC variables, and `DOCS_DEPLOY_ENABLED=true`.
+- [ ] In `docs/conf.py`, replace the distribution name and set `html_baseurl`
+      to `https://palewi.re/docs/<name>/`. Set the `Documentation` URL in
+      `pyproject.toml` to match. Here and below, `<name>` is the repository name.
+- [ ] Fill in `docs/index.md`: the title, the repository's one-line
+      description, examples or screenshots, getting started and the links.
+      Leave out status disclaimers. Then delete `linkcheck_ignore` from
+      `docs/conf.py`.
+- [ ] If the strict build cannot link a type from another library, add the
+      library to `intersphinx_mapping`, or silence it with
+      `nitpick_ignore_regex` in `docs/conf.py`.
+- [ ] Keep `README.md` short and link it to the documentation site. Details
+      belong in `docs/`.
+- [ ] Turn on the API reference once the package exists: put its import name in
+      `docs/api.md`, remove `"api.md"` from `exclude_patterns` in
+      `docs/conf.py`, then add `api` to the toctree and the links list in
+      `docs/index.md`. It finds new modules on its own.
+- [ ] The default page layout has no sidebar. Set `palewire_navigation` to
+      `"sidebar"` if the site grows to many pages.
+- [ ] Run `make docs-check`.
+
+## Publishing the documentation
+
+The `Documentation` workflow uploads the site to
+`s3://palewire-docs/<name>/` after each push to `main`, once these steps are
+done. In the commands, replace `OWNER/REPO` with the repository.
+
+- [ ] Look up how GitHub names this repository when it signs in to AWS. It
+      differs between repositories, so do not copy it from another one:
+
+      ```sh
+      gh api repos/OWNER/REPO/actions/oidc/customization/sub
+      ```
+
+      Add `:environment:docs-production` to the end of the `sub_claim_prefix`
+      value. The result is the "subject" used in the next step.
+
+- [ ] In AWS IAM, create a role just for this repository. Its trust policy lets
+      only this repository's `docs-production` environment use it (the AWS
+      account needs GitHub's `token.actions.githubusercontent.com` identity
+      provider):
+
+      ```json
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub": "<subject>"
+              }
+            }
+          }
+        ]
+      }
+      ```
+
+      Its permissions reach only `palewire-docs/<name>/*`:
+
+      ```json
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:ListBucket",
+            "Resource": "arn:aws:s3:::palewire-docs",
+            "Condition": { "StringLike": { "s3:prefix": "<name>/*" } }
+          },
+          {
+            "Effect": "Allow",
+            "Action": ["s3:PutObject", "s3:PutObjectAcl", "s3:DeleteObject"],
+            "Resource": "arn:aws:s3:::palewire-docs/<name>/*"
+          }
+        ]
+      }
+      ```
+
+- [ ] Create the `docs-production` environment and limit it to `main`:
+
+      ```sh
+      gh api -X PUT repos/OWNER/REPO/environments/docs-production -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
+      ```
+
+      ```sh
+      gh api -X POST repos/OWNER/REPO/environments/docs-production/deployment-branch-policies -f name=main -f type=branch
+      ```
+
+- [ ] Add the two secrets to that environment. `DOCS_AWS_BUCKET` is
+      `palewire-docs`. `DOCS_AWS_BASE_PATH` is the repository name alone, with
+      no `/docs` in front and no slashes:
+
+      ```sh
+      gh secret set DOCS_AWS_BUCKET --repo OWNER/REPO --env docs-production --body palewire-docs
+      ```
+
+      ```sh
+      gh secret set DOCS_AWS_BASE_PATH --repo OWNER/REPO --env docs-production --body "<name>"
+      ```
+
+- [ ] Add the repository variables: the bucket's region and the role's ARN,
+      then the switch that turns publishing on.
+
+      ```sh
+      gh variable set DOCS_AWS_REGION --repo OWNER/REPO --body "<region>"
+      ```
+
+      ```sh
+      gh variable set DOCS_AWS_ROLE_ARN --repo OWNER/REPO --body "<role-arn>"
+      ```
+
+      ```sh
+      gh variable set DOCS_DEPLOY_ENABLED --repo OWNER/REPO --body true
+      ```
+
+- [ ] In Cloudflare, open the `reverse-proxy` Worker and add the route
+      `palewi.re/docs/<name>*` in the `palewi.re` zone.
+- [ ] Publish and check the result. Then open
+      `https://palewi.re/docs/<name>/`.
+
+      ```sh
+      gh workflow run docs.yaml --repo OWNER/REPO --ref main
+      ```
 
 ## Context7
 
