@@ -12,11 +12,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   indexes.
 - Add project-neutral Context7 configuration, opt-in index refresh automation,
   and setup guidance for generated projects.
+- Add a starter API reference page that finds modules automatically, a starter
+  home page outline and exact documentation publishing steps in
+  `TEMPLATE_SETUP.md` ([#364]).
 
 ### Changed
 
+- Use the `minimal` page layout by default in the documentation ([#364]).
+
 ### Fixed
 
+- Upload documentation with `aws s3 sync` in place of an action built on
+  Node 16, and fetch the full history so the version number is right ([#364]).
+- Make the documentation `make` targets install the `docs` dependencies, and
+  make `docs-check` rebuild every page ([#364]).
 - Let the Copilot review check pass a lock-file-only change on macOS, where `wc`
   pads its count with spaces.
 - Fix a suppression inventory test that failed on Mac file systems, which treat
@@ -191,3 +200,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 [#327]: https://github.com/palewire/python-open-source-template/pull/327
 [#328]: https://github.com/palewire/python-open-source-template/pull/328
 [#329]: https://github.com/palewire/python-open-source-template/pull/329
+[#364]: https://github.com/palewire/python-open-source-template/issues/364

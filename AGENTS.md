@@ -61,15 +61,14 @@ Document the package's public behavior in the Sphinx source under `docs/`.
 Update it with every user-facing API or behavior change, and build it with
 `make docs-check`. The same repository's documentation workflow builds the
 site on pushes and pull requests, checks links weekly, and deploys only its
-reviewed build artifact. To publish, protect the `docs-production` environment,
-configure an AWS OIDC role with `DOCS_AWS_ROLE_ARN` and `DOCS_AWS_REGION`, and
-set the `DOCS_DEPLOY_ENABLED` repository variable to `true`.
+reviewed build artifact. To publish, follow "Publishing the documentation" in
+`TEMPLATE_SETUP.md`. Keep `README.md` short and link it to the site.
 
 When instantiating the template, replace the distribution placeholder in
 `docs/conf.py`, set `html_baseurl` to the production documentation URL, and
-add an API reference page using autosummary for the package's public modules.
+turn on the starter API reference in `docs/api.md`.
 The `palewire` extension derives the canonical theme URL from `html_baseurl`
-and provides the `wide` layout and `sidebar` navigation presets; adjust those
+and provides the `wide` layout and `minimal` navigation presets; adjust those
 settings only when the project needs a different presentation. For a brand-new,
 simpler documentation project, `uvx sphinx-palewire-theme init` is an optional
 shortcut, not a replacement for this template's richer configuration. Add
