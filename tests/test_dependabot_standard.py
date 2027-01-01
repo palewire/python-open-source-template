@@ -41,6 +41,11 @@ def test_interval_depends_on_automerge() -> None:
     assert RepoFacts("x", "main", []).interval == "monthly"
 
 
+def test_maintenance_only_site_is_security_only() -> None:
+    facts = RepoFacts("fivethirtyeightindex.com", "main", [])
+    assert facts.frozen
+
+
 def test_frozen_repo_has_zero_limit() -> None:
     facts = RepoFacts("django-calaccess-raw-data", "main", ["uv.lock"])
     data = yaml.safe_load(Generator(facts).render())

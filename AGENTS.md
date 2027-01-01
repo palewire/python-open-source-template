@@ -308,6 +308,8 @@ Every palewire repository follows the same `.github/dependabot.yml` rules:
 - Frozen repositories (CAL-ACCESS and California Civic Data) get security
   alerts only: `open-pull-requests-limit: 0` on every entry. Their existing
   ignores stay, because those projects are deliberately pinned.
+- Maintenance-only sites, changed only when something needs fixing
+  (`fivethirtyeightindex.com`), get the same security-only settings.
 - Notes-only or data-only repositories with no dependencies get no file.
 - Leave out `target-branch` when it is the default branch.
 

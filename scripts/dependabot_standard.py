@@ -52,8 +52,9 @@ EXEMPT = frozenset({
     "kip",
 })
 
-#: Name patterns for frozen repositories: security alerts only.
+#: Name patterns for frozen or maintenance-only repositories: security alerts only.
 FROZEN_PATTERNS = (
+    "fivethirtyeightindex.com",  # Changed only when something needs fixing.
     "django-calaccess-*",
     "calaccess*",
     "californiacivicdata*",
