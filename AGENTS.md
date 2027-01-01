@@ -309,7 +309,9 @@ Every palewire repository follows the same `.github/dependabot.yml` rules:
   alerts only: `open-pull-requests-limit: 0` on every entry. Their existing
   ignores stay, because those projects are deliberately pinned.
 - Maintenance-only sites, changed only when something needs fixing
-  (`fivethirtyeightindex.com`), get the same security-only settings.
+  (`fivethirtyeightindex.com` and `moneyinpolitics.wtf`), get the same
+  security-only settings. The `moneyinpolitics.wtf` dictionary still takes
+  contributions.
 - Notes-only or data-only repositories with no dependencies get no file.
 - Leave out `target-branch` when it is the default branch.
 

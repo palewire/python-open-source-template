@@ -55,6 +55,7 @@ EXEMPT = frozenset({
 #: Name patterns for frozen or maintenance-only repositories: security alerts only.
 FROZEN_PATTERNS = (
     "fivethirtyeightindex.com",  # Changed only when something needs fixing.
+    "moneyinpolitics.wtf",  # Maintenance only; the dictionary stays open.
     "django-calaccess-*",
     "calaccess*",
     "californiacivicdata*",
